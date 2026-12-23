@@ -58,16 +58,44 @@ export const SheetContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed inset-x-0 bottom-0 z-50 flex max-h-[88vh] flex-col rounded-t-2xl border-t border-border bg-card text-card-foreground shadow-2xl focus:outline-none md:inset-y-0 md:left-auto md:right-0 md:max-h-screen md:w-full md:max-w-4xl md:rounded-l-2xl md:rounded-tr-none md:border-l md:border-t-0',
+        'fixed inset-x-0 bottom-0 z-50 flex max-h-[88vh] flex-col rounded-t-2xl border-t border-border bg-card text-card-foreground shadow-2xl focus:outline-none pb-safe md:inset-y-0 md:left-auto md:right-0 md:max-h-screen md:w-full md:max-w-4xl md:rounded-l-2xl md:rounded-tr-none md:border-l md:border-t-0 md:pb-0',
         className
       )}
       {...props}
     >
+      <div
+        className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border md:hidden"
+        aria-hidden="true"
+      />
       {children}
     </DialogPrimitive.Content>
   </DialogPortal>
 ));
 SheetContent.displayName = 'SheetContent';
+
+export const BottomSheetContent = React.forwardRef<
+  React.ComponentRef<typeof DialogPrimitive.Content>,
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
+>(({ className, children, ...props }, ref) => (
+  <DialogPortal>
+    <DialogOverlay />
+    <DialogPrimitive.Content
+      ref={ref}
+      className={cn(
+        'fixed inset-x-0 bottom-0 z-50 flex max-h-[84vh] flex-col rounded-t-2xl border-t border-border bg-card text-card-foreground shadow-2xl focus:outline-none pb-safe sm:left-1/2 sm:right-auto sm:w-full sm:max-w-lg sm:-translate-x-1/2',
+        className
+      )}
+      {...props}
+    >
+      <div
+        className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border"
+        aria-hidden="true"
+      />
+      {children}
+    </DialogPrimitive.Content>
+  </DialogPortal>
+));
+BottomSheetContent.displayName = 'BottomSheetContent';
 
 export function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('flex flex-col gap-1.5 pr-8', className)} {...props} />;

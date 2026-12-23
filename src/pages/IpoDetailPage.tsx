@@ -165,45 +165,49 @@ export function IpoDetailPage() {
 
   return (
     <div className="space-y-6">
-      {/* Sticky Detail Header */}
-      <div className="sticky top-14 z-20 -mx-4 border-b border-border bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
+      {/* Detail Header (non-sticky on mobile to preserve reading viewport; sticky on md+) */}
+      <div className="border-b border-border pb-3.5 md:sticky md:top-14 md:z-20 md:-mx-6 md:bg-background/95 md:px-6 md:py-3 md:backdrop-blur-md">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <Button
               variant="ghost"
               size="icon-sm"
               onClick={() => navigate(-1)}
               aria-label="Go back"
-              className="shrink-0"
+              className="h-10 w-10 shrink-0 md:h-8 md:w-8"
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <CompanyMonogram monogram={ipo.monogram} accentHue={ipo.accentHue} size="md" />
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2">
                 <h1 className="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                  {ipo.name}
+                  {ipo.name.replace(' Ltd', '')}
                 </h1>
-                <StatusBadge status={ipo.status} />
+                <StatusBadge status={ipo.status} className="shrink-0" />
               </div>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
-                <span>{ipo.sector}</span>
-                <span aria-hidden="true">·</span>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground sm:text-xs">
                 <SegmentText segment={ipo.segment} />
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums text-foreground">
-                  {formatInr(ipo.priceBandLow)} – {formatInr(ipo.priceBandHigh)}
+                  {formatInr(ipo.priceBandLow)}–{formatInr(ipo.priceBandHigh)}
                 </span>
+                <span className="hidden sm:inline" aria-hidden="true">·</span>
+                <span className="hidden sm:inline">{ipo.sector}</span>
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Button
               variant={compared ? 'secondary' : 'outline'}
               size="sm"
               onClick={() => toggleCompare(ipo.slug, ipo.name)}
-              className={cn(compared && 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400')}
+              aria-label={compared ? 'Remove from comparison' : 'Compare IPO'}
+              className={cn(
+                'h-9 w-9 px-0 sm:w-auto sm:px-3',
+                compared && 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
+              )}
             >
               <Scale className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{compared ? 'Comparing' : 'Compare'}</span>
@@ -212,12 +216,22 @@ export function IpoDetailPage() {
               variant={starred ? 'secondary' : 'outline'}
               size="sm"
               onClick={() => toggleWatchlist(ipo.slug, ipo.name)}
-              className={cn(starred && 'border-amber-500/40 text-amber-600 dark:text-amber-400')}
+              aria-label={starred ? 'Remove from watchlist' : 'Add to watchlist'}
+              className={cn(
+                'h-9 w-9 px-0 sm:w-auto sm:px-3',
+                starred && 'border-amber-500/40 text-amber-600 dark:text-amber-400'
+              )}
             >
               <Star className={cn('h-3.5 w-3.5', starred && 'fill-amber-500 text-amber-500')} />
               <span className="hidden sm:inline">{starred ? 'Saved' : 'Watchlist'}</span>
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void handleShare()}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleShare()}
+              aria-label="Share IPO link"
+              className="h-9 w-9 px-0 sm:w-auto sm:px-3"
+            >
               <Share2 className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Share</span>
             </Button>
@@ -241,19 +255,19 @@ export function IpoDetailPage() {
               <ConfidenceIndicator level={ipo.confidence} />
             </div>
 
-            <div className="grid grid-cols-2 gap-5 border-t border-border/70 pt-5 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 border-t border-border/70 pt-4 sm:gap-5 sm:pt-5 lg:grid-cols-4">
               <div>
-                <div className="text-xs text-muted-foreground">Issue Price</div>
-                <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
+                <div className="text-[11px] text-muted-foreground sm:text-xs">Issue Price</div>
+                <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground sm:text-2xl">
                   {formatInr(ipo.priceBandHigh)}
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground font-mono tabular-nums">
-                  Lot: {ipo.lotSize.toLocaleString('en-IN')} shares
+                <div className="mt-1 text-[11px] text-muted-foreground font-mono tabular-nums sm:text-xs">
+                  Lot: {ipo.lotSize.toLocaleString('en-IN')} sh
                 </div>
               </div>
               <div>
-                <div className="text-xs text-muted-foreground">Actual Listing Price</div>
-                <div className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
+                <div className="text-[11px] text-muted-foreground sm:text-xs">Actual Listing</div>
+                <div className="mt-1 font-mono text-xl font-semibold tabular-nums text-foreground sm:text-2xl">
                   {formatInr(ipo.actualListingPrice)}
                 </div>
                 {ipo.listingClosePrice !== undefined && (
@@ -349,7 +363,7 @@ export function IpoDetailPage() {
               <ConfidenceIndicator level={ipo.confidence} />
             </div>
 
-            <div className="grid grid-cols-2 gap-5 border-t border-border/70 pt-5 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 border-t border-border/70 pt-4 sm:gap-5 sm:pt-5 lg:grid-cols-4">
               <div>
                 <div className="text-xs text-muted-foreground">Observed GMP</div>
                 <div
@@ -473,14 +487,14 @@ export function IpoDetailPage() {
           </CardHeader>
           <CardContent>
             {chartData.length === 0 ? (
-              <div className="flex h-64 flex-col items-center justify-center rounded-lg border border-dashed border-border text-center px-4">
+              <div className="flex h-56 flex-col items-center justify-center rounded-lg border border-dashed border-border text-center px-4 sm:h-64">
                 <p className="text-sm font-medium text-muted-foreground">No verified GMP trend data</p>
                 <p className="mt-1 text-xs text-muted-foreground/80">
                   Daily trend points will appear here once grey market quotes are verified.
                 </p>
               </div>
             ) : chartData.length === 1 ? (
-              <div className="flex h-64 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/20 text-center px-6">
+              <div className="flex h-56 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-secondary/20 text-center px-6 sm:h-64">
                 <div className="text-xs text-muted-foreground">Initial live snapshot recorded</div>
                 <div
                   className={cn(
@@ -504,7 +518,7 @@ export function IpoDetailPage() {
                 </p>
               </div>
             ) : (
-              <div className="h-64 w-full">
+              <div className="h-56 w-full sm:h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                     <defs>

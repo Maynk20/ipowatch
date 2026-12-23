@@ -136,10 +136,10 @@ export function CalculatorPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground text-balance">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground text-balance sm:text-2xl">
             Profit &amp; Lot Calculator
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
             Estimate investment capital, breakeven price, and stress-test listing scenarios instantaneously.
           </p>
         </div>
@@ -166,7 +166,7 @@ export function CalculatorPage() {
                 id="calc-ipo-select"
                 value={selectedSlug}
                 onChange={(e) => handleSelectIpo(e.target.value)}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer sm:h-10"
               >
                 <option value="custom">Custom Manual Input</option>
                 {ipos.map((ipo) => (
@@ -201,21 +201,22 @@ export function CalculatorPage() {
             </div>
 
             {/* Numeric inputs */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label htmlFor="calc-upper" className="mb-1.5 block text-xs font-medium text-muted-foreground">
-                  Upper Price Band (₹)
+                  Upper Band (₹)
                 </label>
                 <input
                   id="calc-upper"
                   type="number"
+                  inputMode="decimal"
                   min={1}
                   value={upperBand}
                   onChange={(e) => {
                     setSelectedSlug('custom');
                     setUpperBand(Number(e.target.value));
                   }}
-                  className="h-10 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10"
                 />
               </div>
               <div>
@@ -225,13 +226,14 @@ export function CalculatorPage() {
                 <input
                   id="calc-lot"
                   type="number"
+                  inputMode="numeric"
                   min={1}
                   value={lotSize}
                   onChange={(e) => {
                     setSelectedSlug('custom');
                     setLotSize(Number(e.target.value));
                   }}
-                  className="h-10 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10"
                 />
               </div>
             </div>
@@ -246,9 +248,10 @@ export function CalculatorPage() {
               <input
                 id="calc-gmp"
                 type="number"
+                inputMode="decimal"
                 value={gmp}
                 onChange={(e) => setGmp(Number(e.target.value))}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-11 w-full rounded-lg border border-input bg-background px-3 font-mono text-sm tabular-nums text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10"
               />
             </div>
 
@@ -262,6 +265,7 @@ export function CalculatorPage() {
                     size="icon-sm"
                     onClick={() => setLots((v) => Math.max(1, v - 1))}
                     aria-label="Decrease lots"
+                    className="h-10 w-10 sm:h-8 sm:w-8"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </Button>
@@ -273,6 +277,7 @@ export function CalculatorPage() {
                     size="icon-sm"
                     onClick={() => setLots((v) => Math.min(maxLots, v + 1))}
                     aria-label="Increase lots"
+                    className="h-10 w-10 sm:h-8 sm:w-8"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </Button>

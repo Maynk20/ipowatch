@@ -32,16 +32,16 @@ export function CompanyMonogram({
 
 export function StatusBadge({ status, className }: { status: IpoStatus; className?: string }) {
   const styles: Record<IpoStatus, string> = {
-    Open: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-    Upcoming: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
-    Closed: 'text-slate-600 dark:text-slate-300 bg-slate-500/10 border-slate-500/20',
-    Listed: 'text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
+    Open: 'text-emerald-600 dark:text-emerald-400',
+    Upcoming: 'text-amber-600 dark:text-amber-400',
+    Closed: 'text-muted-foreground',
+    Listed: 'text-sky-600 dark:text-sky-400',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium leading-4',
+        'inline-flex items-center whitespace-nowrap text-xs font-medium leading-4',
         styles[status],
         className
       )}
@@ -58,7 +58,7 @@ export function SegmentText({ segment, className }: { segment: IpoSegment; class
       className={cn(
         'inline-flex items-center whitespace-nowrap text-[11px] font-medium',
         isSme
-          ? 'text-amber-600 dark:text-amber-400'
+          ? 'text-amber-600/90 dark:text-amber-400/90'
           : 'text-muted-foreground',
         className
       )}
@@ -75,31 +75,22 @@ export function ConfidenceIndicator({
   level: ConfidenceLevel;
   className?: string;
 }) {
-  const config: Record<ConfidenceLevel, { dot: string; text: string }> = {
-    High: {
-      dot: 'bg-emerald-500',
-      text: 'text-emerald-600 dark:text-emerald-400',
-    },
-    Medium: {
-      dot: 'bg-amber-500',
-      text: 'text-amber-600 dark:text-amber-400',
-    },
-    Low: {
-      dot: 'bg-rose-500',
-      text: 'text-rose-600 dark:text-rose-400',
-    },
+  const styles: Record<ConfidenceLevel, string> = {
+    High: 'text-emerald-600 dark:text-emerald-400',
+    Medium: 'text-amber-600 dark:text-amber-400',
+    Low: 'text-rose-600 dark:text-rose-400',
   };
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium',
-        config[level].text,
+        'inline-flex items-center whitespace-nowrap text-xs font-medium',
+        styles[level],
         className
       )}
     >
-      <span className={cn('h-1.5 w-1.5 rounded-full', config[level].dot)} aria-hidden="true" />
       {level}
     </span>
   );
 }
+

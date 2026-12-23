@@ -18,12 +18,12 @@ interface CalendarEvent {
 }
 
 const EVENT_STYLES: Record<EventType, string> = {
-  Open: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-  Close: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
-  Allotment: 'text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/20',
-  Refund: 'text-slate-600 dark:text-slate-300 bg-slate-500/10 border-slate-500/20',
-  'Demat Credit': 'text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 border-indigo-500/20',
-  Listing: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
+  Open: 'text-emerald-600 dark:text-emerald-400',
+  Close: 'text-amber-600 dark:text-amber-400',
+  Allotment: 'text-sky-600 dark:text-sky-400',
+  Refund: 'text-muted-foreground',
+  'Demat Credit': 'text-indigo-600 dark:text-indigo-400',
+  Listing: 'text-emerald-700 dark:text-emerald-300',
 };
 
 function getWeekGroupLabel(isoDate: string): string {
@@ -92,10 +92,10 @@ export function CalendarPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground text-balance">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground text-balance sm:text-2xl">
             IPO Calendar
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
             Chronological schedule of openings, closings, allotments, refunds, demat credits, and listings.
           </p>
         </div>
@@ -120,15 +120,15 @@ export function CalendarPage() {
         </div>
       </div>
 
-      {/* Milestone filter chips */}
-      <div className="subtle-scroll flex items-center gap-2 overflow-x-auto pb-1">
+      {/* Milestone filter strip */}
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
         {EVENT_TYPES.map((type) => (
           <button
             key={type}
             type="button"
             onClick={() => setEventFilter(type)}
             className={cn(
-              'whitespace-nowrap shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer',
+              'min-h-[36px] whitespace-nowrap shrink-0 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer',
               eventFilter === type
                 ? 'border-foreground/30 bg-secondary text-foreground'
                 : 'border-border bg-card text-muted-foreground hover:text-foreground'
@@ -140,67 +140,75 @@ export function CalendarPage() {
       </div>
 
       {/* Grouped Timeline Schedule */}
-      <div className="space-y-6">
-        {groupedEvents.map(([groupLabel, items]) => (
-          <section key={groupLabel} className="space-y-2.5">
-            <h2 className="text-xs font-semibold tracking-wide text-muted-foreground">
-              {groupLabel}
-            </h2>
-            <Card className="overflow-hidden divide-y divide-border/70">
-              {items.map((ev) => {
-                const todayIso = feedMeta.todayIstIso || APP_CONFIG.referenceTodayIso;
-                const isToday = ev.date === todayIso;
-                const isPast = ev.date < todayIso;
-                return (
-                  <Link
-                    key={ev.id}
-                    to={`/ipo/${ev.ipo.slug}`}
-                    className={cn(
-                      'flex flex-col gap-2.5 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5 transition-colors hover:bg-surface-hover/60',
-                      isPast && 'opacity-70'
-                    )}
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="w-24 shrink-0 font-mono text-xs tabular-nums">
-                        <div className={cn('font-medium', isToday ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground')}>
-                          {formatFullDate(ev.date).replace(' 2026', '').replace(' 2027', '')}
-                        </div>
-                        {isToday && (
-                          <div className="font-sans text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
-                            Today
+      {groupedEvents.length === 0 ? (
+        <Card className="px-6 py-14 text-center text-sm text-muted-foreground">
+          No scheduled events match this filter.
+        </Card>
+      ) : (
+        <div className="space-y-5 sm:space-y-6">
+          {groupedEvents.map(([groupLabel, items]) => (
+            <section key={groupLabel} className="space-y-2">
+              <h2 className="text-xs font-semibold tracking-wide text-muted-foreground">
+                {groupLabel}
+              </h2>
+              <Card className="overflow-hidden divide-y divide-border/70">
+                {items.map((ev) => {
+                  const todayIso = feedMeta.todayIstIso || APP_CONFIG.referenceTodayIso;
+                  const isToday = ev.date === todayIso;
+                  const isPast = ev.date < todayIso;
+                  return (
+                    <Link
+                      key={ev.id}
+                      to={`/ipo/${ev.ipo.slug}`}
+                      className={cn(
+                        'flex items-center justify-between gap-3 px-4 py-3.5 sm:px-5 sm:py-4 transition-colors hover:bg-surface-hover/60 active:bg-surface-hover',
+                        isPast && 'opacity-70'
+                      )}
+                    >
+                      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+                        <div className="w-[62px] shrink-0 font-mono text-[11px] tabular-nums sm:w-24 sm:text-xs">
+                          <div className={cn('font-medium leading-tight', isToday ? 'text-emerald-600 dark:text-emerald-400' : 'text-foreground')}>
+                            {formatFullDate(ev.date).replace(' 2026', '').replace(' 2027', '')}
                           </div>
-                        )}
-                      </div>
-                      <CompanyMonogram monogram={ev.ipo.monogram} accentHue={ev.ipo.accentHue} size="sm" />
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-foreground">
-                          {ev.ipo.name}
+                          {isToday && (
+                            <div className="mt-0.5 font-sans text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              Today
+                            </div>
+                          )}
                         </div>
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <span>{ev.ipo.sector}</span>
-                          <span>·</span>
-                          <SegmentText segment={ev.ipo.segment} />
+                        <CompanyMonogram
+                          monogram={ev.ipo.monogram}
+                          accentHue={ev.ipo.accentHue}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium text-foreground">
+                            {ev.ipo.name.replace(' Ltd', '')}
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground sm:text-xs">
+                            <SegmentText segment={ev.ipo.segment} />
+                            <span className="hidden sm:inline" aria-hidden="true">·</span>
+                            <span className="hidden truncate sm:inline">{ev.ipo.sector}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center justify-between gap-3 sm:justify-end pl-28 sm:pl-0">
                       <span
                         className={cn(
-                          'inline-flex items-center whitespace-nowrap rounded-md border px-2.5 py-0.5 text-[11px] font-medium',
+                          'shrink-0 whitespace-nowrap text-right text-xs font-semibold',
                           EVENT_STYLES[ev.type]
                         )}
                       >
                         {ev.type}
                       </span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </Card>
-          </section>
-        ))}
-      </div>
+                    </Link>
+                  );
+                })}
+              </Card>
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

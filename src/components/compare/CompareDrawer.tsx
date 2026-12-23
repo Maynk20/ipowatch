@@ -81,8 +81,8 @@ export function CompareDockAndDrawer() {
     <>
       {/* Floating dock trigger when 1–3 IPOs are selected */}
       {selected.length > 0 && !isCompareOpen && (
-        <div className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 md:bottom-6">
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-card/95 px-3 py-2 shadow-2xl backdrop-blur-md">
+        <div className="fixed bottom-[72px] left-1/2 z-40 max-w-[calc(100vw-1.5rem)] -translate-x-1/2 lg:bottom-6">
+          <div className="flex items-center gap-2 rounded-xl border border-border bg-card/95 px-2.5 py-2 shadow-2xl backdrop-blur-md sm:px-3">
             <div className="flex -space-x-1.5">
               {selected.map((ipo) => (
                 <div
@@ -157,12 +157,12 @@ export function CompareDockAndDrawer() {
               </Button>
             </div>
           ) : (
-            <div className="subtle-scroll flex-1 overflow-auto p-5">
-              <div className="min-w-[600px]">
+            <div className="subtle-scroll flex-1 overflow-auto p-4 sm:p-5">
+              <div className="min-w-[540px]">
                 <table className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-border">
-                      <th className="w-44 pb-4 pr-4 text-left align-top text-xs font-medium text-muted-foreground">
+                      <th className="sticky left-0 z-10 w-32 bg-card pb-4 pr-3 text-left align-top text-xs font-medium text-muted-foreground sm:w-44 sm:pr-4">
                         Metric
                       </th>
                       {selected.map((ipo) => (
@@ -336,12 +336,16 @@ export function CompareDockAndDrawer() {
                     <CompareRow label="RoNW %">
                       {selected.map((ipo) => {
                         const ronw = ipo.valuation.ronwPercent;
-                        const isBest = bestRonw !== null && ronw === bestRonw;
+                        const isBest = ronw > 0 && bestRonw !== null && ronw === bestRonw;
                         return (
                           <td key={ipo.slug} className="px-3 py-3 font-mono text-xs tabular-nums text-foreground">
-                            <span className={cn(isBest && 'font-semibold text-emerald-600 dark:text-emerald-400')}>
-                              {ronw.toFixed(1)}%
-                            </span>
+                            {ronw > 0 ? (
+                              <span className={cn(isBest && 'font-semibold text-emerald-600 dark:text-emerald-400')}>
+                                {ronw.toFixed(1)}%
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
+                            )}
                           </td>
                         );
                       })}
@@ -349,7 +353,11 @@ export function CompareDockAndDrawer() {
                     <CompareRow label="Debt / Equity">
                       {selected.map((ipo) => (
                         <td key={ipo.slug} className="px-3 py-3 font-mono text-xs tabular-nums text-foreground">
-                          {ipo.valuation.debtToEquity.toFixed(2)}
+                          {ipo.valuation.debtToEquity > 0 ? (
+                            ipo.valuation.debtToEquity.toFixed(2)
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
                         </td>
                       ))}
                     </CompareRow>
@@ -397,7 +405,7 @@ function CompareRow({
 }) {
   return (
     <tr className="hover:bg-surface-hover/40 transition-colors">
-      <td className="py-3 pr-4 text-xs font-medium text-muted-foreground whitespace-nowrap">
+      <td className="sticky left-0 z-10 bg-card py-3 pr-3 text-xs font-medium text-muted-foreground whitespace-nowrap sm:pr-4">
         {label}
       </td>
       {children}

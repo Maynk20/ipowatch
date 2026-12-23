@@ -2,15 +2,25 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowUpDown,
+  Check,
   ExternalLink,
   RotateCcw,
   Scale,
   SearchX,
+  SlidersHorizontal,
   Star,
+  X,
 } from 'lucide-react';
 import { Card } from '@/src/components/ui/card';
 import { Button } from '@/src/components/ui/button';
 import { Skeleton } from '@/src/components/ui/skeleton';
+import {
+  BottomSheetContent,
+  Dialog,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/src/components/ui/dialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/src/components/ui/tooltip';
 import {
   CompanyMonogram,
@@ -68,10 +78,12 @@ export function DashboardPage() {
   const [positiveGmpOnly, setPositiveGmpOnly] = useState(false);
   const [closingTodayOnly, setClosingTodayOnly] = useState(false);
   const [watchlistedOnly, setWatchlistedOnly] = useState(false);
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const [ipos, setIpos] = useState<IpoRecord[]>([]);
   const [kpis, setKpis] = useState<KpiSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   useEffect(() => {
     void getKpiSummary().then(setKpis);
@@ -93,6 +105,7 @@ export function DashboardPage() {
       if (!active) return;
       setIpos(results);
       setLoading(false);
+      setHasLoadedOnce(true);
     });
     return () => {
       active = false;
@@ -108,6 +121,16 @@ export function DashboardPage() {
     watchlistSlugs,
     feedVersion,
   ]);
+
+  const secondaryFilterCount = useMemo(() => {
+    let count = 0;
+    if (segment !== 'All') count += 1;
+    if (sortBy !== 'highest-gmp') count += 1;
+    if (positiveGmpOnly) count += 1;
+    if (closingTodayOnly) count += 1;
+    if (watchlistedOnly) count += 1;
+    return count;
+  }, [segment, sortBy, positiveGmpOnly, closingTodayOnly, watchlistedOnly]);
 
   const hasActiveFilters = useMemo(
     () =>
@@ -132,16 +155,27 @@ export function DashboardPage() {
     setWatchlistedOnly(false);
   };
 
+  const resetSecondaryFilters = () => {
+    setSegment('All');
+    setSortBy('highest-gmp');
+    setPositiveGmpOnly(false);
+    setClosingTodayOnly(false);
+    setWatchlistedOnly(false);
+  };
+
+  const showInitialSkeleton = !hasLoadedOnce && (loading || feedMeta.isSyncing);
+  const showRefreshingBar = hasLoadedOnce && (loading || feedMeta.isSyncing);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Page Heading */}
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground text-balance">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground text-balance sm:text-2xl">
             Live GMP Board
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Track active, upcoming, closed, and recently listed Indian IPOs with grey market estimates.
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+            Active, upcoming, closed, and listed Indian IPOs with live grey market quotes.
           </p>
         </div>
         {compareSlugs.length > 0 && (
@@ -149,7 +183,7 @@ export function DashboardPage() {
             variant="secondary"
             size="sm"
             onClick={() => setCompareOpen(true)}
-            className="w-fit gap-1.5"
+            className="hidden shrink-0 gap-1.5 sm:inline-flex"
           >
             <Scale className="h-3.5 w-3.5" />
             Compare ({compareSlugs.length}/3)
@@ -157,51 +191,51 @@ export function DashboardPage() {
         )}
       </div>
 
-      {/* Top KPI Summary Strip (4 compact cards) */}
-      <section aria-label="Market summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-        <Card className="p-4 sm:p-5">
-          <div className="text-xs font-medium text-muted-foreground">Open IPOs</div>
+      {/* Top KPI Summary Strip (compact 2×2 mobile, 4-col desktop) */}
+      <section aria-label="Market summary" className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4 lg:gap-4">
+        <Card className="p-3.5 sm:p-5">
+          <div className="text-[11px] font-medium text-muted-foreground sm:text-xs">Open IPOs</div>
           {kpis ? (
             <>
-              <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              <div className="mt-1.5 font-mono text-xl font-semibold tracking-tight tabular-nums text-foreground sm:mt-2 sm:text-2xl">
                 {kpis.openCount}
               </div>
-              <div className="mt-1 text-xs text-muted-foreground tabular-nums">
-                {kpis.openMainboardCount} Mainboard · {kpis.openSmeCount} SME
+              <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums sm:mt-1 sm:text-xs">
+                {kpis.openMainboardCount} Main · {kpis.openSmeCount} SME
               </div>
             </>
           ) : (
             <div className="mt-2 space-y-2">
-              <Skeleton className="h-7 w-12" />
-              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-6 w-12 sm:h-7" />
+              <Skeleton className="h-3 w-24" />
             </div>
           )}
         </Card>
 
-        <Card className="p-4 sm:p-5">
-          <div className="text-xs font-medium text-muted-foreground">Upcoming This Week</div>
+        <Card className="p-3.5 sm:p-5">
+          <div className="text-[11px] font-medium text-muted-foreground sm:text-xs">Upcoming Week</div>
           {kpis ? (
             <>
-              <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              <div className="mt-1.5 font-mono text-xl font-semibold tracking-tight tabular-nums text-foreground sm:mt-2 sm:text-2xl">
                 {kpis.upcomingThisWeekCount}
               </div>
-              <div className="mt-1 text-xs text-muted-foreground">
+              <div className="mt-0.5 text-[11px] text-muted-foreground sm:mt-1 sm:text-xs">
                 Opening next 7 days
               </div>
             </>
           ) : (
             <div className="mt-2 space-y-2">
-              <Skeleton className="h-7 w-12" />
-              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-6 w-12 sm:h-7" />
+              <Skeleton className="h-3 w-24" />
             </div>
           )}
         </Card>
 
-        <Card className="p-4 sm:p-5">
-          <div className="text-xs font-medium text-muted-foreground">Highest Active GMP</div>
+        <Card className="p-3.5 sm:p-5">
+          <div className="text-[11px] font-medium text-muted-foreground sm:text-xs">Highest Active GMP</div>
           {kpis ? (
             <>
-              <div className="mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400">
+              <div className="mt-1.5 font-mono text-xl font-semibold tracking-tight tabular-nums text-emerald-600 dark:text-emerald-400 sm:mt-2 sm:text-2xl">
                 {kpis.highestActiveGmpPercent !== null
                   ? formatPercent(kpis.highestActiveGmpPercent, { signed: true })
                   : '—'}
@@ -209,29 +243,29 @@ export function DashboardPage() {
               {kpis.highestActiveGmpSlug && kpis.highestActiveGmpName ? (
                 <Link
                   to={`/ipo/${kpis.highestActiveGmpSlug}`}
-                  className="mt-1 block truncate text-xs text-muted-foreground hover:text-foreground hover:underline"
+                  className="mt-0.5 block truncate text-[11px] text-muted-foreground hover:text-foreground hover:underline sm:mt-1 sm:text-xs"
                 >
                   {kpis.highestActiveGmpName.replace(' Ltd', '')}
                 </Link>
               ) : (
-                <div className="mt-1 text-xs text-muted-foreground">No active quotes</div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground sm:mt-1 sm:text-xs">No active quotes</div>
               )}
             </>
           ) : (
             <div className="mt-2 space-y-2">
-              <Skeleton className="h-7 w-20" />
-              <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-6 w-20 sm:h-7" />
+              <Skeleton className="h-3 w-28" />
             </div>
           )}
         </Card>
 
-        <Card className="p-4 sm:p-5">
-          <div className="text-xs font-medium text-muted-foreground">Recently Listed Avg.</div>
+        <Card className="p-3.5 sm:p-5">
+          <div className="text-[11px] font-medium text-muted-foreground sm:text-xs">Listed Avg. Gain</div>
           {kpis ? (
             <>
               <div
                 className={cn(
-                  'mt-2 font-mono text-2xl font-semibold tracking-tight tabular-nums',
+                  'mt-1.5 font-mono text-xl font-semibold tracking-tight tabular-nums sm:mt-2 sm:text-2xl',
                   kpis.recentlyListedAvgGainPercent === null
                     ? 'text-foreground'
                     : kpis.recentlyListedAvgGainPercent >= 0
@@ -243,21 +277,90 @@ export function DashboardPage() {
                   ? formatPercent(kpis.recentlyListedAvgGainPercent, { signed: true })
                   : '—'}
               </div>
-              <div className="mt-1 text-xs text-muted-foreground tabular-nums">
-                Across {kpis.listedCount} recent listings
+              <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums sm:mt-1 sm:text-xs">
+                {kpis.listedCount} recent listings
               </div>
             </>
           ) : (
             <div className="mt-2 space-y-2">
-              <Skeleton className="h-7 w-20" />
-              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-6 w-20 sm:h-7" />
+              <Skeleton className="h-3 w-24" />
             </div>
           )}
         </Card>
       </section>
 
-      {/* Control Toolbar */}
-      <section aria-label="Filters and sorting" className="space-y-3">
+      {/* Mobile Filter Bar (Single swipeable Status row + Filter Bottom Sheet Trigger) */}
+      <section aria-label="Mobile filters" className="space-y-2.5 md:hidden">
+        <div className="flex items-center gap-2">
+          <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setStatus(tab)}
+                className={cn(
+                  'min-h-[34px] whitespace-nowrap shrink-0 rounded-md px-3 text-xs font-medium transition-colors cursor-pointer',
+                  status === tab
+                    ? 'bg-secondary text-foreground shadow-sm'
+                    : 'text-muted-foreground'
+                )}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setFilterSheetOpen(true)}
+            aria-label="Open filter and sort options"
+            className={cn(
+              'inline-flex h-[44px] shrink-0 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors cursor-pointer',
+              secondaryFilterCount > 0
+                ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-border bg-card text-foreground'
+            )}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Filters</span>
+            {secondaryFilterCount > 0 && (
+              <span className="font-mono text-[11px] font-semibold tabular-nums">
+                {secondaryFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-2 truncate tabular-nums">
+            <span>
+              {ipos.length} {ipos.length === 1 ? 'issue' : 'issues'}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate">{SORT_LABELS[sortBy]}</span>
+            {segment !== 'All' && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{segment}</span>
+              </>
+            )}
+          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground hover:underline cursor-pointer"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reset
+            </button>
+          )}
+        </div>
+      </section>
+
+      {/* Desktop Control Toolbar */}
+      <section aria-label="Filters and sorting" className="hidden space-y-3 md:block">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           {/* Status tabs */}
           <div className="subtle-scroll flex items-center gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1">
@@ -317,7 +420,7 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Quick filter chips */}
+        {/* Quick filter toggles */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <FilterToggle
@@ -352,23 +455,29 @@ export function DashboardPage() {
         </div>
       </section>
 
-      {/* Main Content: Skeleton / Empty / Desktop Table / Mobile Cards */}
-      {loading || feedMeta.isSyncing ? (
+      {/* Non-destructive live refresh indicator */}
+      {showRefreshingBar && (
+        <div className="flex items-center justify-between rounded-lg border border-border bg-card/80 px-3.5 py-2 text-xs text-muted-foreground">
+          <span>Updating live quotes…</span>
+          <span className="font-mono text-[11px] tabular-nums">Syncing</span>
+        </div>
+      )}
+
+      {/* Main Content: Skeleton / Empty / Desktop Table / Mobile Compact Cards */}
+      {showInitialSkeleton ? (
         <div className="space-y-3">
           <div className="flex items-center justify-between rounded-lg border border-border bg-card px-4 py-2.5 text-xs text-muted-foreground">
-            <span>
-              Fetching real-time Indian IPO &amp; GMP figures from live web sources…
-            </span>
-            <span className="font-mono tabular-nums text-[11px]">Live search</span>
+            <span>Loading real-time Indian IPO &amp; GMP data…</span>
+            <span className="font-mono text-[11px] tabular-nums">Live feed</span>
           </div>
           <BoardSkeleton />
         </div>
       ) : ipos.length === 0 ? (
-        <Card className="flex flex-col items-center justify-center px-6 py-16 text-center">
+        <Card className="flex flex-col items-center justify-center px-6 py-14 text-center">
           <SearchX className="mb-3 h-8 w-8 text-muted-foreground/60" />
           <h2 className="text-base font-semibold text-foreground">No IPOs match your filters</h2>
           <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-            Try clearing your search query or adjusting the segment, status, or quick filter selection.
+            Try clearing your search or adjusting the segment, status, or filter options.
           </p>
           <Button variant="secondary" size="sm" onClick={resetFilters} className="mt-5 gap-1.5">
             <RotateCcw className="h-3.5 w-3.5" />
@@ -376,19 +485,19 @@ export function DashboardPage() {
           </Button>
         </Card>
       ) : (
-        <>
-          {/* Desktop Table (Relaxed modern fintech layout) */}
+        <div className={cn('space-y-5 transition-opacity duration-200', showRefreshingBar && 'opacity-70')}>
+          {/* Desktop Table (Ultra-clean fintech minimal) */}
           <Card className="hidden overflow-hidden md:block">
             <div className="subtle-scroll overflow-x-auto">
-              <table className="w-full min-w-[1060px] border-collapse text-left">
+              <table className="w-full min-w-[1040px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-border text-[11px] font-medium text-muted-foreground">
                     <th className="py-3.5 pl-5 pr-3">Company</th>
                     <th className="px-3 py-3.5">Status</th>
                     <th className="px-3 py-3.5 text-right">Price Band &amp; Lot</th>
                     <th className="px-3 py-3.5 text-right">Live GMP</th>
-                    <th className="px-3 py-3.5 text-right">Est. Listing</th>
-                    <th className="px-3 py-3.5 text-right">Est. Profit / Lot</th>
+                    <th className="px-3 py-3.5 text-right">Est. / Actual</th>
+                    <th className="px-3 py-3.5 text-right">Profit / Lot</th>
                     <th className="px-3 py-3.5 text-right">Subscription</th>
                     <th className="px-3 py-3.5">Key Dates</th>
                     <th className="py-3.5 pl-3 pr-5 text-right">Confidence</th>
@@ -402,6 +511,8 @@ export function DashboardPage() {
                     const minInv = getMinRetailInvestment(ipo);
                     const tone = getSentimentTone(ipo.gmp);
                     const actualGain = getActualListingGain(ipo);
+                    const isListed = ipo.status === 'Listed' && ipo.actualListingPrice !== undefined && actualGain !== null;
+                    const actualLotProfit = isListed && actualGain ? actualGain.gainInr * ipo.lotSize : null;
                     const starred = isWatchlisted(ipo.slug);
                     const compared = isCompared(ipo.slug);
 
@@ -419,16 +530,14 @@ export function DashboardPage() {
                               accentHue={ipo.accentHue}
                               size="md"
                             />
-                            <div className="min-w-0 max-w-[230px]">
-                              <div className="flex items-center gap-1.5">
-                                <span className="truncate text-sm font-semibold text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                                  {ipo.name.replace(' Ltd', '')}
-                                </span>
+                            <div className="min-w-0 max-w-[235px]">
+                              <div className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                                {ipo.name.replace(' Ltd', '')}
                               </div>
                               <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                                <span className="truncate">{ipo.sector}</span>
-                                <span aria-hidden="true">·</span>
                                 <SegmentText segment={ipo.segment} />
+                                <span aria-hidden="true">·</span>
+                                <span className="truncate">{ipo.sector}</span>
                               </div>
                               <div
                                 className="mt-1.5 flex items-center gap-3"
@@ -525,7 +634,7 @@ export function DashboardPage() {
 
                         {/* Est. Listing Price (or Actual if Listed) */}
                         <td className="px-3 py-4 text-right align-middle font-mono tabular-nums">
-                          {ipo.status === 'Listed' && ipo.actualListingPrice !== undefined && actualGain ? (
+                          {isListed && ipo.actualListingPrice !== undefined && actualGain ? (
                             <>
                               <div className="text-sm font-medium text-foreground">
                                 {formatInr(ipo.actualListingPrice)}
@@ -538,7 +647,7 @@ export function DashboardPage() {
                                     : 'text-rose-600 dark:text-rose-400'
                                 )}
                               >
-                                Actual {formatPercent(actualGain.gainPercent, { signed: true })}
+                                Listed {formatPercent(actualGain.gainPercent, { signed: true })}
                               </div>
                             </>
                           ) : estListing === null ? (
@@ -555,29 +664,33 @@ export function DashboardPage() {
                           )}
                         </td>
 
-                        {/* Est. Retail Profit / Lot */}
+                        {/* Profit / Lot (Actual for Listed, Est. otherwise) */}
                         <td className="px-3 py-4 text-right align-middle font-mono tabular-nums">
-                          {estProfit === null ? (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          ) : (
-                            <>
-                              <div
-                                className={cn(
-                                  'text-sm font-medium',
-                                  estProfit > 0
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : estProfit < 0
-                                    ? 'text-rose-600 dark:text-rose-400'
-                                    : 'text-foreground'
-                                )}
-                              >
-                                {formatInr(estProfit, { signed: true })}
-                              </div>
-                              <div className="mt-0.5 font-sans text-[11px] text-muted-foreground">
-                                per lot
-                              </div>
-                            </>
-                          )}
+                          {(() => {
+                            const displayProfit = isListed ? actualLotProfit : estProfit;
+                            if (displayProfit === null) {
+                              return <span className="text-xs text-muted-foreground">—</span>;
+                            }
+                            return (
+                              <>
+                                <div
+                                  className={cn(
+                                    'text-sm font-medium',
+                                    displayProfit > 0
+                                      ? 'text-emerald-600 dark:text-emerald-400'
+                                      : displayProfit < 0
+                                      ? 'text-rose-600 dark:text-rose-400'
+                                      : 'text-foreground'
+                                  )}
+                                >
+                                  {formatInr(displayProfit, { signed: true })}
+                                </div>
+                                <div className="mt-0.5 font-sans text-[11px] text-muted-foreground">
+                                  {isListed ? 'actual / lot' : 'est. / lot'}
+                                </div>
+                              </>
+                            );
+                          })()}
                         </td>
 
                         {/* Subscription */}
@@ -609,7 +722,7 @@ export function DashboardPage() {
                                     <span className="font-sans text-muted-foreground">Retail (RII)</span>
                                     <span>{ipo.subscription.rii.toFixed(1)}x</span>
                                   </div>
-                                  <div className="mt-1 border-t border-border pt-1 flex justify-between font-semibold">
+                                  <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold">
                                     <span className="font-sans">Total</span>
                                     <span>{ipo.subscription.total.toFixed(1)}x</span>
                                   </div>
@@ -623,10 +736,10 @@ export function DashboardPage() {
 
                         {/* Key Dates */}
                         <td className="px-3 py-4 align-middle font-mono text-xs tabular-nums">
-                          <div className="text-foreground whitespace-nowrap">
+                          <div className="whitespace-nowrap text-foreground">
                             {formatShortDate(ipo.milestones.openDate)} – {formatShortDate(ipo.milestones.closeDate)}
                           </div>
-                          <div className="mt-0.5 font-sans text-[11px] text-muted-foreground whitespace-nowrap">
+                          <div className="mt-0.5 whitespace-nowrap font-sans text-[11px] text-muted-foreground">
                             Lists {formatShortDate(ipo.milestones.listingDate)}
                           </div>
                         </td>
@@ -643,13 +756,16 @@ export function DashboardPage() {
             </div>
           </Card>
 
-          {/* Mobile Stacked Summary Cards */}
-          <div className="grid gap-3 md:hidden">
+          {/* Mobile Compact Scannable Cards */}
+          <div className="grid gap-2.5 md:hidden">
             {ipos.map((ipo) => {
               const gmpPct = getGmpPercent(ipo);
               const estListing = getEstListingPrice(ipo);
               const estProfit = getEstRetailProfit(ipo);
               const tone = getSentimentTone(ipo.gmp);
+              const actualGain = getActualListingGain(ipo);
+              const isListed =
+                ipo.status === 'Listed' && ipo.actualListingPrice !== undefined && actualGain !== null;
               const starred = isWatchlisted(ipo.slug);
               const compared = isCompared(ipo.slug);
 
@@ -657,97 +773,130 @@ export function DashboardPage() {
                 <Card
                   key={ipo.slug}
                   onClick={() => navigate(`/ipo/${ipo.slug}`)}
-                  className="p-4 transition-colors active:bg-surface-hover cursor-pointer"
+                  className="p-3.5 transition-colors active:bg-surface-hover cursor-pointer"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-3">
+                  {/* Row 1: Monogram + Title + Unboxed Status */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <CompanyMonogram
                         monogram={ipo.monogram}
                         accentHue={ipo.accentHue}
-                        size="md"
+                        size="sm"
                       />
                       <div className="min-w-0">
-                        <h3 className="truncate text-sm font-semibold text-foreground">
+                        <h3 className="truncate text-[14px] font-semibold leading-snug text-foreground">
                           {ipo.name.replace(' Ltd', '')}
                         </h3>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <span className="truncate">{ipo.sector}</span>
-                          <span>·</span>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                           <SegmentText segment={ipo.segment} />
+                          <span aria-hidden="true">·</span>
+                          <span className="truncate font-mono tabular-nums">
+                            {formatShortDate(ipo.milestones.openDate)}–{formatShortDate(ipo.milestones.closeDate)}
+                          </span>
                         </div>
                       </div>
                     </div>
-                    <StatusBadge status={ipo.status} />
+                    <StatusBadge status={ipo.status} className="shrink-0 pt-0.5" />
                   </div>
 
-                  {/* Key metrics grid */}
-                  <div className="mt-4 grid grid-cols-3 gap-3 border-t border-border/70 pt-3 font-mono tabular-nums">
-                    <div>
-                      <div className="font-sans text-[11px] text-muted-foreground">GMP</div>
-                      {ipo.gmp === null || gmpPct === null ? (
-                        <div className="mt-0.5 font-sans text-xs text-muted-foreground">
-                          Not Verified
-                        </div>
-                      ) : (
+                  {/* Row 2: 3 Key Numbers (Switches cleanly for Listed IPOs) */}
+                  {isListed && ipo.actualListingPrice !== undefined && actualGain ? (
+                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 font-mono tabular-nums">
+                      <div>
+                        <div className="font-sans text-[10px] text-muted-foreground">Listing Gain</div>
                         <div
                           className={cn(
                             'mt-0.5 text-sm font-semibold',
-                            tone === 'positive'
+                            actualGain.gainPercent >= 0
                               ? 'text-emerald-600 dark:text-emerald-400'
-                              : tone === 'negative'
+                              : 'text-rose-600 dark:text-rose-400'
+                          )}
+                        >
+                          {formatPercent(actualGain.gainPercent, { signed: true })}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="font-sans text-[10px] text-muted-foreground">Listed @</div>
+                        <div className="mt-0.5 text-sm font-medium text-foreground">
+                          {formatInr(ipo.actualListingPrice)}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-sans text-[10px] text-muted-foreground">Issue / Sub</div>
+                        <div className="mt-0.5 text-sm font-medium text-foreground">
+                          {formatInr(ipo.priceBandHigh)}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 font-mono tabular-nums">
+                      <div>
+                        <div className="font-sans text-[10px] text-muted-foreground">Live GMP</div>
+                        {ipo.gmp === null || gmpPct === null ? (
+                          <div className="mt-0.5 font-sans text-xs text-muted-foreground">
+                            N/A
+                          </div>
+                        ) : (
+                          <div
+                            className={cn(
+                              'mt-0.5 text-sm font-semibold leading-tight',
+                              tone === 'positive'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : tone === 'negative'
+                                ? 'text-rose-600 dark:text-rose-400'
+                                : 'text-foreground'
+                            )}
+                          >
+                            {formatInr(ipo.gmp, { signed: true })}
+                            <span className="ml-1 text-[11px] font-normal">
+                              {formatPercent(gmpPct, { signed: true })}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      <div>
+                        <div className="font-sans text-[10px] text-muted-foreground">Est. Profit</div>
+                        <div
+                          className={cn(
+                            'mt-0.5 text-sm font-medium leading-tight',
+                            estProfit === null
+                              ? 'text-muted-foreground'
+                              : estProfit > 0
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : estProfit < 0
                               ? 'text-rose-600 dark:text-rose-400'
                               : 'text-foreground'
                           )}
                         >
-                          {formatInr(ipo.gmp, { signed: true })}
-                          <span className="block text-[11px] font-normal">
-                            {formatPercent(gmpPct, { signed: true })}
-                          </span>
+                          {estProfit === null ? '—' : formatInr(estProfit, { signed: true })}
                         </div>
-                      )}
-                    </div>
-                    <div>
-                      <div className="font-sans text-[11px] text-muted-foreground">Est. Profit</div>
-                      <div
-                        className={cn(
-                          'mt-0.5 text-sm font-medium',
-                          estProfit === null
-                            ? 'text-muted-foreground'
-                            : estProfit > 0
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : estProfit < 0
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-foreground'
-                        )}
-                      >
-                        {estProfit === null ? '—' : formatInr(estProfit, { signed: true })}
                       </div>
-                      <div className="font-sans text-[11px] text-muted-foreground">
-                        {estListing === null ? '—' : `Est. ${formatInr(estListing)}`}
+                      <div className="text-right">
+                        <div className="font-sans text-[10px] text-muted-foreground">
+                          {ipo.subscription ? 'Sub / Band' : 'Band / Est.'}
+                        </div>
+                        <div className="mt-0.5 text-sm font-medium leading-tight text-foreground">
+                          {ipo.subscription
+                            ? `${ipo.subscription.total.toFixed(1)}x`
+                            : estListing !== null
+                            ? formatInr(estListing)
+                            : formatInr(ipo.priceBandHigh)}
+                        </div>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="font-sans text-[11px] text-muted-foreground">Price Band</div>
-                      <div className="mt-0.5 text-sm font-medium text-foreground">
-                        {formatInr(ipo.priceBandHigh)}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {ipo.subscription ? `${ipo.subscription.total.toFixed(1)}x sub` : `${ipo.lotSize} sh`}
-                      </div>
-                    </div>
-                  </div>
+                  )}
 
-                  {/* Card footer actions */}
-                  <div className="mt-3 flex items-center justify-between border-t border-border/70 pt-3">
-                    <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono tabular-nums">
-                      <span>
-                        {formatShortDate(ipo.milestones.openDate)}–{formatShortDate(ipo.milestones.closeDate)}
-                      </span>
-                      <span>·</span>
-                      <ConfidenceIndicator level={ipo.confidence} />
+                  {/* Row 3: Compact metadata + ≥40px touch actions */}
+                  <div className="mt-2 flex items-center justify-between border-t border-border/50 pt-1.5">
+                    <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground font-mono tabular-nums">
+                      <span>{formatInr(ipo.priceBandHigh)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{ipo.lotSize.toLocaleString('en-IN')} sh</span>
+                      <span aria-hidden="true">·</span>
+                      <ConfidenceIndicator level={ipo.confidence} className="text-[11px]" />
                     </div>
                     <div
-                      className="flex items-center gap-1"
+                      className="-mr-1.5 flex items-center"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <button
@@ -755,9 +904,9 @@ export function DashboardPage() {
                         onClick={() => toggleCompare(ipo.slug, ipo.name)}
                         aria-label={compared ? 'Remove from comparison' : 'Compare IPO'}
                         className={cn(
-                          'flex h-9 w-9 items-center justify-center rounded-lg transition-colors cursor-pointer',
+                          'flex h-10 w-10 items-center justify-center rounded-lg transition-colors cursor-pointer',
                           compared
-                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                            ? 'text-emerald-600 dark:text-emerald-400'
                             : 'text-muted-foreground hover:bg-surface-hover'
                         )}
                       >
@@ -768,7 +917,7 @@ export function DashboardPage() {
                         onClick={() => toggleWatchlist(ipo.slug, ipo.name)}
                         aria-label={starred ? 'Remove from watchlist' : 'Add to watchlist'}
                         className={cn(
-                          'flex h-9 w-9 items-center justify-center rounded-lg transition-colors cursor-pointer',
+                          'flex h-10 w-10 items-center justify-center rounded-lg transition-colors cursor-pointer',
                           starred
                             ? 'text-amber-500'
                             : 'text-muted-foreground hover:bg-surface-hover'
@@ -788,7 +937,7 @@ export function DashboardPage() {
             <Card className="p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs font-semibold text-foreground">
-                  Grounded Web Sources ({feedMeta.sources.length})
+                  Live Data Sources ({feedMeta.sources.length})
                 </div>
                 {feedMeta.fetchedAtIst && (
                   <div className="font-mono text-[11px] text-muted-foreground tabular-nums">
@@ -812,9 +961,9 @@ export function DashboardPage() {
                       href={src.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      <span className="max-w-[220px] truncate">{label}</span>
+                      <span className="max-w-[210px] truncate">{label}</span>
                       <ExternalLink className="h-3 w-3 shrink-0" />
                     </a>
                   );
@@ -822,9 +971,155 @@ export function DashboardPage() {
               </div>
             </Card>
           )}
-        </>
+        </div>
       )}
+
+      {/* Mobile Sticky Filter & Sort Bottom Sheet */}
+      <Dialog open={filterSheetOpen} onOpenChange={setFilterSheetOpen}>
+        <BottomSheetContent className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-border px-5 py-3.5">
+            <DialogHeader className="gap-0.5 pr-0">
+              <DialogTitle className="text-base">Filters &amp; Sort</DialogTitle>
+              <DialogDescription className="text-xs">
+                Refine the live IPO board
+              </DialogDescription>
+            </DialogHeader>
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(false)}
+              aria-label="Close filters"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-hover hover:text-foreground cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="subtle-scroll flex-1 space-y-5 overflow-y-auto px-5 py-4">
+            {/* Segment */}
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-muted-foreground">Segment</div>
+              <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-border bg-background p-1">
+                {SEGMENT_OPTIONS.map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setSegment(opt)}
+                    className={cn(
+                      'min-h-[40px] rounded-md text-xs font-medium transition-colors cursor-pointer',
+                      segment === opt
+                        ? 'bg-secondary text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Sort By */}
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-muted-foreground">Sort By</div>
+              <div className="divide-y divide-border/70 rounded-lg border border-border bg-background">
+                {(Object.keys(SORT_LABELS) as SortOption[]).map((key) => {
+                  const active = sortBy === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSortBy(key)}
+                      className="flex min-h-[44px] w-full items-center justify-between px-3.5 text-left text-sm transition-colors active:bg-surface-hover cursor-pointer"
+                    >
+                      <span className={cn(active ? 'font-semibold text-foreground' : 'text-foreground/85')}>
+                        {SORT_LABELS[key]}
+                      </span>
+                      {active && <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Quick Filters */}
+            <div className="space-y-2">
+              <div className="text-xs font-medium text-muted-foreground">Quick Filters</div>
+              <div className="divide-y divide-border/70 rounded-lg border border-border bg-background">
+                <SheetToggleRow
+                  label="Positive GMP Only"
+                  checked={positiveGmpOnly}
+                  onToggle={() => setPositiveGmpOnly((v) => !v)}
+                />
+                <SheetToggleRow
+                  label="Closing Today"
+                  checked={closingTodayOnly}
+                  onToggle={() => setClosingTodayOnly((v) => !v)}
+                />
+                <SheetToggleRow
+                  label={`Watchlisted (${watchlistSlugs.length})`}
+                  checked={watchlistedOnly}
+                  onToggle={() => setWatchlistedOnly((v) => !v)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Sticky sheet bottom bar */}
+          <div className="flex items-center gap-3 border-t border-border bg-card px-5 py-3.5">
+            <Button
+              variant="outline"
+              onClick={resetSecondaryFilters}
+              className="h-11 shrink-0 px-4"
+              disabled={secondaryFilterCount === 0}
+            >
+              Reset
+            </Button>
+            <Button
+              onClick={() => setFilterSheetOpen(false)}
+              className="h-11 flex-1"
+            >
+              Show {ipos.length} {ipos.length === 1 ? 'IPO' : 'IPOs'}
+            </Button>
+          </div>
+        </BottomSheetContent>
+      </Dialog>
     </div>
+  );
+}
+
+function SheetToggleRow({
+  label,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      role="switch"
+      aria-checked={checked}
+      className="flex min-h-[46px] w-full items-center justify-between px-3.5 text-left text-sm transition-colors active:bg-surface-hover cursor-pointer"
+    >
+      <span className={cn(checked ? 'font-medium text-foreground' : 'text-foreground/85')}>
+        {label}
+      </span>
+      <span
+        className={cn(
+          'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors',
+          checked ? 'bg-emerald-600' : 'bg-border'
+        )}
+      >
+        <span
+          className={cn(
+            'inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform',
+            checked ? 'translate-x-[18px]' : 'translate-x-[3px]'
+          )}
+        />
+      </span>
+    </button>
   );
 }
 
@@ -858,15 +1153,15 @@ function BoardSkeleton() {
     <Card className="overflow-hidden">
       <div className="divide-y divide-border/70">
         {Array.from({ length: 6 }).map((_, idx) => (
-          <div key={idx} className="flex items-center justify-between gap-4 p-5">
+          <div key={idx} className="flex items-center justify-between gap-4 p-4 sm:p-5">
             <div className="flex items-center gap-3">
-              <Skeleton className="h-10 w-10 rounded-lg" />
+              <Skeleton className="h-9 w-9 rounded-lg sm:h-10 sm:w-10" />
               <div className="space-y-2">
-                <Skeleton className="h-4 w-44" />
-                <Skeleton className="h-3 w-32" />
+                <Skeleton className="h-4 w-40 sm:w-44" />
+                <Skeleton className="h-3 w-28 sm:w-32" />
               </div>
             </div>
-            <div className="hidden md:flex items-center gap-8">
+            <div className="hidden items-center gap-8 md:flex">
               <Skeleton className="h-4 w-16" />
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-6 w-16" />

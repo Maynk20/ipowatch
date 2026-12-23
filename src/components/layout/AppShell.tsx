@@ -78,9 +78,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col bg-background text-foreground transition-colors duration-200">
       {/* Sticky Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-4 px-4 sm:px-6 lg:gap-8">
+        <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-4 sm:px-6 lg:gap-8">
           {/* Brand zone */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <Link
               to="/"
               className="flex items-center gap-2 text-base font-bold tracking-tight text-foreground whitespace-nowrap shrink-0"
@@ -129,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </nav>
 
           {/* Right action zone */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Desktop search input */}
             <div className="relative hidden md:block w-52 xl:w-64">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -171,27 +171,27 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={() => void refreshLiveData()}
                   disabled={feedMeta.isSyncing}
                   aria-label="Refresh live IPO data"
-                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover disabled:opacity-60 cursor-pointer"
+                  className="inline-flex h-9 w-9 sm:w-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-card sm:px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover disabled:opacity-60 cursor-pointer"
                 >
-                  <RefreshCw className={cn('h-3.5 w-3.5 text-emerald-500', feedMeta.isSyncing && 'animate-spin')} />
+                  <RefreshCw className={cn('h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400', feedMeta.isSyncing && 'animate-spin')} />
                   <span className="hidden sm:inline">
                     {feedMeta.isSyncing ? 'Syncing…' : 'Refresh'}
                   </span>
                 </button>
               </TooltipTrigger>
               <TooltipContent side="bottom">
-                Fetch latest live Indian IPO &amp; GMP quotes from the web
+                Fetch latest live Indian IPO &amp; GMP quotes
               </TooltipContent>
             </Tooltip>
 
-            {/* Data mode badge */}
-            {dataMode === 'demo' ? (
+            {/* Data mode label (unboxed minimal typography) */}
+            {dataMode === 'demo' && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type="button"
                     onClick={() => void refreshLiveData()}
-                    className="hidden sm:inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300 transition-colors hover:bg-amber-500/15 cursor-pointer"
+                    className="hidden sm:inline-flex items-center gap-1 whitespace-nowrap px-2 py-1 text-[11px] font-medium text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
                   >
                     <Info className="h-3 w-3" />
                     {APP_CONFIG.demoModeLabel}
@@ -201,11 +201,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {APP_CONFIG.demoTooltipText}
                 </TooltipContent>
               </Tooltip>
-            ) : (
-              <span className="hidden xl:inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                {dataMode === 'supabase' ? 'Supabase Live' : 'Live Web'}
-              </span>
             )}
 
             {/* Theme toggle */}
@@ -223,7 +218,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={() => setAccountModalOpen(true)}
               aria-label="Account and cloud sync"
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover cursor-pointer"
+              className="flex h-9 w-9 xl:w-auto items-center justify-center gap-1.5 rounded-lg border border-border bg-card xl:px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover cursor-pointer"
             >
               <User className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="hidden xl:inline">
@@ -299,14 +294,22 @@ export function AppShell({ children }: { children: ReactNode }) {
       {!noticeDismissed && (
         <div className="border-b border-border/80 bg-card/60">
           <div className="mx-auto max-w-[1400px] px-4 py-2 sm:px-6">
-            <div className="flex items-center justify-between gap-4 text-xs text-muted-foreground">
+            <div className="flex items-center justify-between gap-3 text-[11px] sm:text-xs text-muted-foreground">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                {dataMode !== 'demo' && (
+                  <>
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+                      {dataMode === 'supabase' ? 'Supabase Live' : 'Live'}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                )}
                 <span className="font-mono tabular-nums text-foreground/90 whitespace-nowrap">
                   {feedMeta.isSyncing
-                    ? 'Syncing live web data…'
+                    ? 'Syncing…'
                     : feedMeta.fetchedAtIst
-                    ? `Last sync: ${feedMeta.fetchedAtIst}`
-                    : `Last sync: ${APP_CONFIG.lastSyncIst}`}
+                    ? feedMeta.fetchedAtIst
+                    : APP_CONFIG.lastSyncIst}
                 </span>
                 <span className="hidden sm:inline" aria-hidden="true">·</span>
                 <span className="hidden md:inline truncate">{APP_CONFIG.noticeMessage}</span>
@@ -316,9 +319,9 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <button
                       type="button"
                       onClick={() => setShowSources((v) => !v)}
-                      className="font-medium text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap cursor-pointer"
+                      className="font-medium text-foreground/80 hover:text-foreground hover:underline whitespace-nowrap cursor-pointer"
                     >
-                      {showSources ? 'Hide sources' : `${feedMeta.sources.length} web sources`}
+                      {showSources ? 'Hide sources' : `${feedMeta.sources.length} sources`}
                     </button>
                   </>
                 )}
@@ -327,7 +330,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={handleDismissNotice}
                 aria-label="Dismiss notice"
-                className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-surface-hover hover:text-foreground cursor-pointer"
+                className="shrink-0 rounded p-1 text-muted-foreground hover:bg-surface-hover hover:text-foreground cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -363,13 +366,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Main Content */}
-      <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-24 pt-6 sm:px-6 md:pb-12">
+      {/* Main Content (clears bottom nav on mobile AND tablet up to lg) */}
+      <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 pb-24 pt-5 sm:px-6 sm:pt-6 lg:pb-12">
         {children}
       </main>
 
       {/* Persistent Footer Disclaimer */}
-      <footer className="border-t border-border bg-card/40 pb-20 md:pb-0">
+      <footer className="border-t border-border bg-card/40 pb-20 lg:pb-0">
         <div className="mx-auto max-w-[1400px] px-4 py-7 sm:px-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div className="max-w-3xl space-y-2">
@@ -393,12 +396,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </footer>
 
-      {/* Sticky Mobile Bottom Navigation Bar */}
+      {/* Sticky Mobile & Tablet Bottom Navigation Bar */}
       <nav
         aria-label="Mobile navigation"
         className="fixed bottom-0 left-0 right-0 z-30 border-t border-border bg-background/95 backdrop-blur-md pb-safe lg:hidden"
       >
-        <div className="grid h-14 grid-cols-5 items-center">
+        <div className="mx-auto grid h-14 max-w-2xl grid-cols-5 items-center">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
@@ -408,19 +411,25 @@ export function AppShell({ children }: { children: ReactNode }) {
                 end={item.exact}
                 className={({ isActive }) =>
                   cn(
-                    'relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors',
+                    'relative flex h-full min-h-[44px] flex-col items-center justify-center gap-0.5 text-[10px] font-medium tracking-tight transition-colors',
                     isActive
                       ? 'text-foreground'
-                      : 'text-muted-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
+                    {isActive && (
+                      <span
+                        className="absolute top-0 left-1/2 h-[2px] w-8 -translate-x-1/2 rounded-full bg-foreground"
+                        aria-hidden="true"
+                      />
+                    )}
                     <div className="relative">
-                      <Icon className={cn('h-4 w-4', isActive && 'text-emerald-600 dark:text-emerald-400')} />
+                      <Icon className={cn('h-[18px] w-[18px]', isActive && 'text-emerald-600 dark:text-emerald-400')} />
                       {item.to === '/watchlist' && watchlistSlugs.length > 0 && (
-                        <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-emerald-500 px-1 font-mono text-[9px] font-semibold text-white tabular-nums">
+                        <span className="absolute -right-2 -top-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-emerald-600 px-1 font-mono text-[9px] font-semibold text-white tabular-nums">
                           {watchlistSlugs.length}
                         </span>
                       )}

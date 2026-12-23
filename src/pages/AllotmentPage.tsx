@@ -74,10 +74,10 @@ export function AllotmentPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground text-balance">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground text-balance sm:text-2xl">
           IPO Allotment Hub
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
           Check allotment status directly on official registrar portals. We never store or ask for your PAN or demat details.
         </p>
       </div>
@@ -134,7 +134,7 @@ export function AllotmentPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter by IPO or registrar…"
               aria-label="Search IPOs by name or registrar"
-              className="h-9 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-10 w-full rounded-lg border border-border bg-card pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-xs"
             />
           </div>
         </div>
@@ -175,20 +175,35 @@ export function AllotmentPage() {
 
                     <div className="flex items-center justify-between gap-3 sm:justify-end">
                       <div className="text-left sm:text-right">
-                        <div className="text-xs font-medium text-foreground">{reg.shortName}</div>
+                        <div className="text-xs font-medium text-foreground">
+                          {ipo.isIllustrative ? reg.shortName : 'Verify in RHP'}
+                        </div>
                         <div className="text-[11px] text-muted-foreground">
-                          {reg.isOfficialVerified ? 'Official portal' : 'Editable config URL'}
+                          {ipo.isIllustrative
+                            ? reg.isOfficialVerified
+                              ? 'Official portal'
+                              : 'Editable config URL'
+                            : 'Select registrar below'}
                         </div>
                       </div>
-                      <a
-                        href={reg.portalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-secondary px-3 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover"
-                      >
-                        Check Status
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </a>
+                      {ipo.isIllustrative ? (
+                        <a
+                          href={reg.portalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-secondary px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover sm:h-8 sm:px-3"
+                        >
+                          Check Status
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      ) : (
+                        <Link
+                          to={`/ipo/${ipo.slug}`}
+                          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-secondary px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-hover sm:h-8 sm:px-3"
+                        >
+                          View Dates
+                        </Link>
+                      )}
                     </div>
                   </div>
                 );
@@ -231,7 +246,7 @@ export function AllotmentPage() {
                   href={reg.portalUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background text-xs font-medium text-foreground transition-colors hover:bg-surface-hover"
+                  className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-background text-xs font-medium text-foreground transition-colors hover:bg-surface-hover sm:h-9"
                 >
                   Open Portal
                   <ExternalLink className="h-3.5 w-3.5" />
