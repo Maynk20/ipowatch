@@ -82,22 +82,23 @@ function applyFiltersAndSort(records: IpoRecord[], params: IpoFilterParams = {})
     return true;
   });
 
+  const statusRank = (s: IpoRecord['status']) =>
+    s === 'Open' ? 0 : s === 'Upcoming' ? 1 : s === 'Closed' ? 2 : 3;
+
   const sortBy = params.sortBy ?? 'highest-gmp';
 
   return [...filtered].sort((a, b) => {
+    const rd = statusRank(a.status) - statusRank(b.status);
+    if (rd !== 0) return rd;
+
     switch (sortBy) {
       case 'highest-gmp': {
         const ga = getGmpPercent(a) ?? -Infinity;
         const gb = getGmpPercent(b) ?? -Infinity;
         return gb - ga;
       }
-      case 'closing-soon': {
-        const rank = (s: IpoRecord['status']) =>
-          s === 'Open' ? 0 : s === 'Upcoming' ? 1 : s === 'Closed' ? 2 : 3;
-        const rd = rank(a.status) - rank(b.status);
-        if (rd !== 0) return rd;
+      case 'closing-soon':
         return a.milestones.closeDate.localeCompare(b.milestones.closeDate);
-      }
       case 'highest-subscription': {
         const sa = a.subscription?.total ?? -1;
         const sb = b.subscription?.total ?? -1;
@@ -323,12 +324,17 @@ export async function getKpiSummary(): Promise<KpiSummary> {
     return openMs >= todayMs && openMs <= weekAheadMs;
   }).length;
 
-  const activeWithGmp = records
-    .filter((r) => (r.status === 'Open' || r.status === 'Closed' || r.status === 'Upcoming') && r.gmp !== null)
+  const openOrUpcomingWithGmp = records
+    .filter((r) => (r.status === 'Open' || r.status === 'Upcoming') && r.gmp !== null)
     .map((r) => ({ record: r, pct: getGmpPercent(r) ?? -Infinity }))
     .sort((a, b) => b.pct - a.pct);
 
-  const topGmp = activeWithGmp[0] ?? null;
+  const closedWithGmp = records
+    .filter((r) => r.status === 'Closed' && r.gmp !== null)
+    .map((r) => ({ record: r, pct: getGmpPercent(r) ?? -Infinity }))
+    .sort((a, b) => b.pct - a.pct);
+
+  const topGmp = openOrUpcomingWithGmp[0] ?? closedWithGmp[0] ?? null;
 
   const listedWithGains = records
     .filter((r) => r.status === 'Listed')

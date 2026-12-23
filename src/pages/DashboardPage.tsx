@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowUpDown,
   Check,
+  ChevronDown,
   ExternalLink,
   RotateCcw,
   Scale,
@@ -79,6 +80,7 @@ export function DashboardPage() {
   const [closingTodayOnly, setClosingTodayOnly] = useState(false);
   const [watchlistedOnly, setWatchlistedOnly] = useState(false);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [showArchive, setShowArchive] = useState(false);
 
   const [ipos, setIpos] = useState<IpoRecord[]>([]);
   const [kpis, setKpis] = useState<KpiSummary | null>(null);
@@ -162,6 +164,27 @@ export function DashboardPage() {
     setClosingTodayOnly(false);
     setWatchlistedOnly(false);
   };
+
+  const splitArchiveView = status === 'All';
+
+  const activeIpos = useMemo(
+    () => (splitArchiveView ? ipos.filter((i) => i.status === 'Open' || i.status === 'Upcoming') : ipos),
+    [ipos, splitArchiveView]
+  );
+
+  const closedIpos = useMemo(
+    () => (splitArchiveView ? ipos.filter((i) => i.status === 'Closed') : []),
+    [ipos, splitArchiveView]
+  );
+
+  const listedIpos = useMemo(
+    () => (splitArchiveView ? ipos.filter((i) => i.status === 'Listed') : []),
+    [ipos, splitArchiveView]
+  );
+
+  const archiveCount = closedIpos.length + listedIpos.length;
+  const archiveExpanded =
+    showArchive || Boolean(globalSearch.trim()) || watchlistedOnly || activeIpos.length === 0;
 
   const showInitialSkeleton = !hasLoadedOnce && (loading || feedMeta.isSyncing);
   const showRefreshingBar = hasLoadedOnce && (loading || feedMeta.isSyncing);
@@ -486,451 +509,82 @@ export function DashboardPage() {
         </Card>
       ) : (
         <div className={cn('space-y-5 transition-opacity duration-200', showRefreshingBar && 'opacity-70')}>
-          {/* Desktop Table (Ultra-clean fintech minimal) */}
-          <Card className="hidden overflow-hidden md:block">
-            <div className="subtle-scroll overflow-x-auto">
-              <table className="w-full min-w-[1040px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-border text-[11px] font-medium text-muted-foreground">
-                    <th className="py-3.5 pl-5 pr-3">Company</th>
-                    <th className="px-3 py-3.5">Status</th>
-                    <th className="px-3 py-3.5 text-right">Price Band &amp; Lot</th>
-                    <th className="px-3 py-3.5 text-right">Live GMP</th>
-                    <th className="px-3 py-3.5 text-right">Est. / Actual</th>
-                    <th className="px-3 py-3.5 text-right">Profit / Lot</th>
-                    <th className="px-3 py-3.5 text-right">Subscription</th>
-                    <th className="px-3 py-3.5">Key Dates</th>
-                    <th className="py-3.5 pl-3 pr-5 text-right">Confidence</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
-                  {ipos.map((ipo) => {
-                    const gmpPct = getGmpPercent(ipo);
-                    const estListing = getEstListingPrice(ipo);
-                    const estProfit = getEstRetailProfit(ipo);
-                    const minInv = getMinRetailInvestment(ipo);
-                    const tone = getSentimentTone(ipo.gmp);
-                    const actualGain = getActualListingGain(ipo);
-                    const isListed = ipo.status === 'Listed' && ipo.actualListingPrice !== undefined && actualGain !== null;
-                    const actualLotProfit = isListed && actualGain ? actualGain.gainInr * ipo.lotSize : null;
-                    const starred = isWatchlisted(ipo.slug);
-                    const compared = isCompared(ipo.slug);
+          {/* Primary list: Active (Open & Upcoming) on All tab, or full list on specific tabs */}
+          {activeIpos.length > 0 && (
+            <IpoListView
+              items={activeIpos}
+              navigate={navigate}
+              isWatchlisted={isWatchlisted}
+              toggleWatchlist={toggleWatchlist}
+              isCompared={isCompared}
+              toggleCompare={toggleCompare}
+            />
+          )}
 
-                    return (
-                      <tr
-                        key={ipo.slug}
-                        onClick={() => navigate(`/ipo/${ipo.slug}`)}
-                        className="group cursor-pointer transition-colors hover:bg-surface-hover/65"
-                      >
-                        {/* Company */}
-                        <td className="py-4 pl-5 pr-3">
-                          <div className="flex items-center gap-3">
-                            <CompanyMonogram
-                              monogram={ipo.monogram}
-                              accentHue={ipo.accentHue}
-                              size="md"
-                            />
-                            <div className="min-w-0 max-w-[235px]">
-                              <div className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
-                                {ipo.name.replace(' Ltd', '')}
-                              </div>
-                              <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                                <SegmentText segment={ipo.segment} />
-                                <span aria-hidden="true">·</span>
-                                <span className="truncate">{ipo.sector}</span>
-                              </div>
-                              <div
-                                className="mt-1.5 flex items-center gap-3"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => toggleWatchlist(ipo.slug, ipo.name)}
-                                  aria-label={starred ? `Remove ${ipo.name} from watchlist` : `Add ${ipo.name} to watchlist`}
-                                  className={cn(
-                                    'inline-flex items-center gap-1 text-[11px] font-medium transition-colors cursor-pointer',
-                                    starred
-                                      ? 'text-amber-500'
-                                      : 'text-muted-foreground hover:text-foreground'
-                                  )}
-                                >
-                                  <Star className={cn('h-3 w-3', starred && 'fill-amber-500')} />
-                                  {starred ? 'Saved' : 'Save'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => toggleCompare(ipo.slug, ipo.name)}
-                                  aria-label={compared ? `Remove ${ipo.name} from comparison` : `Compare ${ipo.name}`}
-                                  className={cn(
-                                    'inline-flex items-center gap-1 text-[11px] font-medium transition-colors cursor-pointer',
-                                    compared
-                                      ? 'text-emerald-600 dark:text-emerald-400'
-                                      : 'text-muted-foreground hover:text-foreground'
-                                  )}
-                                >
-                                  <Scale className="h-3 w-3" />
-                                  {compared ? 'Comparing' : 'Compare'}
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Status */}
-                        <td className="px-3 py-4 align-middle">
-                          <StatusBadge status={ipo.status} />
-                        </td>
-
-                        {/* Price Band & Lot */}
-                        <td className="px-3 py-4 text-right align-middle font-mono tabular-nums">
-                          <div className="text-sm font-medium text-foreground">
-                            {formatInr(ipo.priceBandLow)}–{formatInr(ipo.priceBandHigh)}
-                          </div>
-                          <div className="mt-0.5 text-[11px] text-muted-foreground">
-                            {ipo.lotSize.toLocaleString('en-IN')} sh · {formatInr(minInv)}
-                          </div>
-                        </td>
-
-                        {/* Live GMP + Sparkline */}
-                        <td className="px-3 py-4 text-right align-middle">
-                          <div className="flex items-center justify-end gap-3">
-                            <IpoSparkline data={ipo.gmpHistory} tone={tone} />
-                            <div className="min-w-[76px] font-mono tabular-nums">
-                              {ipo.gmp === null || gmpPct === null ? (
-                                <div className="font-sans text-xs text-muted-foreground">
-                                  Not Verified
-                                </div>
-                              ) : (
-                                <>
-                                  <div
-                                    className={cn(
-                                      'text-sm font-semibold',
-                                      tone === 'positive'
-                                        ? 'text-emerald-600 dark:text-emerald-400'
-                                        : tone === 'negative'
-                                        ? 'text-rose-600 dark:text-rose-400'
-                                        : 'text-foreground'
-                                    )}
-                                  >
-                                    {formatInr(ipo.gmp, { signed: true })}
-                                  </div>
-                                  <div
-                                    className={cn(
-                                      'mt-0.5 text-[11px]',
-                                      tone === 'positive'
-                                        ? 'text-emerald-600/90 dark:text-emerald-400/90'
-                                        : tone === 'negative'
-                                        ? 'text-rose-600/90 dark:text-rose-400/90'
-                                        : 'text-muted-foreground'
-                                    )}
-                                  >
-                                    {formatPercent(gmpPct, { signed: true })}
-                                  </div>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-
-                        {/* Est. Listing Price (or Actual if Listed) */}
-                        <td className="px-3 py-4 text-right align-middle font-mono tabular-nums">
-                          {isListed && ipo.actualListingPrice !== undefined && actualGain ? (
-                            <>
-                              <div className="text-sm font-medium text-foreground">
-                                {formatInr(ipo.actualListingPrice)}
-                              </div>
-                              <div
-                                className={cn(
-                                  'mt-0.5 text-[11px]',
-                                  actualGain.gainPercent >= 0
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-rose-600 dark:text-rose-400'
-                                )}
-                              >
-                                Listed {formatPercent(actualGain.gainPercent, { signed: true })}
-                              </div>
-                            </>
-                          ) : estListing === null ? (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          ) : (
-                            <>
-                              <div className="text-sm font-medium text-foreground">
-                                {formatInr(estListing)}
-                              </div>
-                              <div className="mt-0.5 font-sans text-[11px] text-muted-foreground">
-                                Est. listing
-                              </div>
-                            </>
-                          )}
-                        </td>
-
-                        {/* Profit / Lot (Actual for Listed, Est. otherwise) */}
-                        <td className="px-3 py-4 text-right align-middle font-mono tabular-nums">
-                          {(() => {
-                            const displayProfit = isListed ? actualLotProfit : estProfit;
-                            if (displayProfit === null) {
-                              return <span className="text-xs text-muted-foreground">—</span>;
-                            }
-                            return (
-                              <>
-                                <div
-                                  className={cn(
-                                    'text-sm font-medium',
-                                    displayProfit > 0
-                                      ? 'text-emerald-600 dark:text-emerald-400'
-                                      : displayProfit < 0
-                                      ? 'text-rose-600 dark:text-rose-400'
-                                      : 'text-foreground'
-                                  )}
-                                >
-                                  {formatInr(displayProfit, { signed: true })}
-                                </div>
-                                <div className="mt-0.5 font-sans text-[11px] text-muted-foreground">
-                                  {isListed ? 'actual / lot' : 'est. / lot'}
-                                </div>
-                              </>
-                            );
-                          })()}
-                        </td>
-
-                        {/* Subscription */}
-                        <td className="px-3 py-4 text-right align-middle">
-                          {ipo.subscription ? (
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="inline-block cursor-help font-mono text-sm font-medium tabular-nums text-foreground underline decoration-border decoration-dotted underline-offset-4"
-                                >
-                                  {ipo.subscription.total.toFixed(1)}x
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent side="left" className="w-48 p-3">
-                                <div className="mb-1.5 text-[11px] font-semibold text-foreground">
-                                  Category Breakdown
-                                </div>
-                                <div className="space-y-1 font-mono text-[11px] tabular-nums">
-                                  <div className="flex justify-between">
-                                    <span className="font-sans text-muted-foreground">QIB</span>
-                                    <span>{ipo.subscription.qib.toFixed(1)}x</span>
-                                  </div>
-                                  <div className="flex justify-between">
-                                    <span className="font-sans text-muted-foreground">NII</span>
-                                    <span>{ipo.subscription.niiTotal.toFixed(1)}x</span>
-                                  </div>
-                                  <div className="flex justify-between">
-                                    <span className="font-sans text-muted-foreground">Retail (RII)</span>
-                                    <span>{ipo.subscription.rii.toFixed(1)}x</span>
-                                  </div>
-                                  <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold">
-                                    <span className="font-sans">Total</span>
-                                    <span>{ipo.subscription.total.toFixed(1)}x</span>
-                                  </div>
-                                </div>
-                              </TooltipContent>
-                            </Tooltip>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          )}
-                        </td>
-
-                        {/* Key Dates */}
-                        <td className="px-3 py-4 align-middle font-mono text-xs tabular-nums">
-                          <div className="whitespace-nowrap text-foreground">
-                            {formatShortDate(ipo.milestones.openDate)} – {formatShortDate(ipo.milestones.closeDate)}
-                          </div>
-                          <div className="mt-0.5 whitespace-nowrap font-sans text-[11px] text-muted-foreground">
-                            Lists {formatShortDate(ipo.milestones.listingDate)}
-                          </div>
-                        </td>
-
-                        {/* Data Confidence */}
-                        <td className="py-4 pl-3 pr-5 text-right align-middle">
-                          <ConfidenceIndicator level={ipo.confidence} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-
-          {/* Mobile Compact Scannable Cards */}
-          <div className="grid gap-2.5 md:hidden">
-            {ipos.map((ipo) => {
-              const gmpPct = getGmpPercent(ipo);
-              const estListing = getEstListingPrice(ipo);
-              const estProfit = getEstRetailProfit(ipo);
-              const tone = getSentimentTone(ipo.gmp);
-              const actualGain = getActualListingGain(ipo);
-              const isListed =
-                ipo.status === 'Listed' && ipo.actualListingPrice !== undefined && actualGain !== null;
-              const starred = isWatchlisted(ipo.slug);
-              const compared = isCompared(ipo.slug);
-
-              return (
-                <Card
-                  key={ipo.slug}
-                  onClick={() => navigate(`/ipo/${ipo.slug}`)}
-                  className="p-3.5 transition-colors active:bg-surface-hover cursor-pointer"
-                >
-                  {/* Row 1: Monogram + Title + Unboxed Status */}
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <CompanyMonogram
-                        monogram={ipo.monogram}
-                        accentHue={ipo.accentHue}
-                        size="sm"
-                      />
-                      <div className="min-w-0">
-                        <h3 className="truncate text-[14px] font-semibold leading-snug text-foreground">
-                          {ipo.name.replace(' Ltd', '')}
-                        </h3>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                          <SegmentText segment={ipo.segment} />
-                          <span aria-hidden="true">·</span>
-                          <span className="truncate font-mono tabular-nums">
-                            {formatShortDate(ipo.milestones.openDate)}–{formatShortDate(ipo.milestones.closeDate)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                    <StatusBadge status={ipo.status} className="shrink-0 pt-0.5" />
+          {/* Closed & Listed section placed neatly below & collapsed by default on All tab */}
+          {splitArchiveView && archiveCount > 0 && (
+            <section aria-label="Closed and listed IPOs" className="space-y-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowArchive((v) => !v)}
+                aria-expanded={archiveExpanded}
+                className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-3 text-left transition-colors hover:bg-surface-hover/60 cursor-pointer sm:px-5"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-foreground">
+                    Closed &amp; Listed IPOs
                   </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                    {closedIpos.length} Closed · {listedIpos.length} Listed
+                  </div>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                  <span>{archiveExpanded ? 'Hide' : 'Show'}</span>
+                  <ChevronDown
+                    className={cn(
+                      'h-4 w-4 transition-transform duration-200',
+                      archiveExpanded && 'rotate-180'
+                    )}
+                  />
+                </span>
+              </button>
 
-                  {/* Row 2: 3 Key Numbers (Switches cleanly for Listed IPOs) */}
-                  {isListed && ipo.actualListingPrice !== undefined && actualGain ? (
-                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 font-mono tabular-nums">
-                      <div>
-                        <div className="font-sans text-[10px] text-muted-foreground">Listing Gain</div>
-                        <div
-                          className={cn(
-                            'mt-0.5 text-sm font-semibold',
-                            actualGain.gainPercent >= 0
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : 'text-rose-600 dark:text-rose-400'
-                          )}
-                        >
-                          {formatPercent(actualGain.gainPercent, { signed: true })}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="font-sans text-[10px] text-muted-foreground">Listed @</div>
-                        <div className="mt-0.5 text-sm font-medium text-foreground">
-                          {formatInr(ipo.actualListingPrice)}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-sans text-[10px] text-muted-foreground">Issue / Sub</div>
-                        <div className="mt-0.5 text-sm font-medium text-foreground">
-                          {formatInr(ipo.priceBandHigh)}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 font-mono tabular-nums">
-                      <div>
-                        <div className="font-sans text-[10px] text-muted-foreground">Live GMP</div>
-                        {ipo.gmp === null || gmpPct === null ? (
-                          <div className="mt-0.5 font-sans text-xs text-muted-foreground">
-                            N/A
-                          </div>
-                        ) : (
-                          <div
-                            className={cn(
-                              'mt-0.5 text-sm font-semibold leading-tight',
-                              tone === 'positive'
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : tone === 'negative'
-                                ? 'text-rose-600 dark:text-rose-400'
-                                : 'text-foreground'
-                            )}
-                          >
-                            {formatInr(ipo.gmp, { signed: true })}
-                            <span className="ml-1 text-[11px] font-normal">
-                              {formatPercent(gmpPct, { signed: true })}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      <div>
-                        <div className="font-sans text-[10px] text-muted-foreground">Est. Profit</div>
-                        <div
-                          className={cn(
-                            'mt-0.5 text-sm font-medium leading-tight',
-                            estProfit === null
-                              ? 'text-muted-foreground'
-                              : estProfit > 0
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : estProfit < 0
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-foreground'
-                          )}
-                        >
-                          {estProfit === null ? '—' : formatInr(estProfit, { signed: true })}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-sans text-[10px] text-muted-foreground">
-                          {ipo.subscription ? 'Sub / Band' : 'Band / Est.'}
-                        </div>
-                        <div className="mt-0.5 text-sm font-medium leading-tight text-foreground">
-                          {ipo.subscription
-                            ? `${ipo.subscription.total.toFixed(1)}x`
-                            : estListing !== null
-                            ? formatInr(estListing)
-                            : formatInr(ipo.priceBandHigh)}
-                        </div>
-                      </div>
+              {archiveExpanded && (
+                <div className="space-y-4">
+                  {closedIpos.length > 0 && (
+                    <div className="space-y-2">
+                      <h2 className="text-xs font-semibold text-muted-foreground">
+                        Closed ({closedIpos.length})
+                      </h2>
+                      <IpoListView
+                        items={closedIpos}
+                        navigate={navigate}
+                        isWatchlisted={isWatchlisted}
+                        toggleWatchlist={toggleWatchlist}
+                        isCompared={isCompared}
+                        toggleCompare={toggleCompare}
+                      />
                     </div>
                   )}
-
-                  {/* Row 3: Compact metadata + ≥40px touch actions */}
-                  <div className="mt-2 flex items-center justify-between border-t border-border/50 pt-1.5">
-                    <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground font-mono tabular-nums">
-                      <span>{formatInr(ipo.priceBandHigh)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{ipo.lotSize.toLocaleString('en-IN')} sh</span>
-                      <span aria-hidden="true">·</span>
-                      <ConfidenceIndicator level={ipo.confidence} className="text-[11px]" />
+                  {listedIpos.length > 0 && (
+                    <div className="space-y-2">
+                      <h2 className="text-xs font-semibold text-muted-foreground">
+                        Listed ({listedIpos.length})
+                      </h2>
+                      <IpoListView
+                        items={listedIpos}
+                        navigate={navigate}
+                        isWatchlisted={isWatchlisted}
+                        toggleWatchlist={toggleWatchlist}
+                        isCompared={isCompared}
+                        toggleCompare={toggleCompare}
+                      />
                     </div>
-                    <div
-                      className="-mr-1.5 flex items-center"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleCompare(ipo.slug, ipo.name)}
-                        aria-label={compared ? 'Remove from comparison' : 'Compare IPO'}
-                        className={cn(
-                          'flex h-10 w-10 items-center justify-center rounded-lg transition-colors cursor-pointer',
-                          compared
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-muted-foreground hover:bg-surface-hover'
-                        )}
-                      >
-                        <Scale className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleWatchlist(ipo.slug, ipo.name)}
-                        aria-label={starred ? 'Remove from watchlist' : 'Add to watchlist'}
-                        className={cn(
-                          'flex h-10 w-10 items-center justify-center rounded-lg transition-colors cursor-pointer',
-                          starred
-                            ? 'text-amber-500'
-                            : 'text-muted-foreground hover:bg-surface-hover'
-                        )}
-                      >
-                        <Star className={cn('h-4 w-4', starred && 'fill-amber-500')} />
-                      </button>
-                    </div>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Grounded Web Sources footer */}
           {feedMeta.sources.length > 0 && (
@@ -1172,5 +826,472 @@ function BoardSkeleton() {
         ))}
       </div>
     </Card>
+  );
+}
+
+function IpoListView({
+  items,
+  navigate,
+  isWatchlisted,
+  toggleWatchlist,
+  isCompared,
+  toggleCompare,
+}: {
+  items: IpoRecord[];
+  navigate: (to: string) => void;
+  isWatchlisted: (slug: string) => boolean;
+  toggleWatchlist: (slug: string, name: string) => void;
+  isCompared: (slug: string) => boolean;
+  toggleCompare: (slug: string, name: string) => void;
+}) {
+  return (
+    <>
+      {/* Desktop Table (Ultra-clean fintech minimal) */}
+      <Card className="hidden overflow-hidden md:block">
+        <div className="subtle-scroll overflow-x-auto">
+          <table className="w-full min-w-[1040px] border-collapse text-left">
+            <thead>
+              <tr className="border-b border-border text-[11px] font-medium text-muted-foreground">
+                <th className="py-3.5 pl-5 pr-3">Company</th>
+                <th className="px-3 py-3.5">Status</th>
+                <th className="px-3 py-3.5 text-right">Price Band &amp; Lot</th>
+                <th className="px-3 py-3.5 text-right">Live GMP</th>
+                <th className="px-3 py-3.5 text-right">Est. / Actual</th>
+                <th className="px-3 py-3.5 text-right">Profit / Lot</th>
+                <th className="px-3 py-3.5 text-right">Subscription</th>
+                <th className="px-3 py-3.5">Key Dates</th>
+                <th className="py-3.5 pl-3 pr-5 text-right">Confidence</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/70">
+              {items.map((ipo) => {
+                const gmpPct = getGmpPercent(ipo);
+                const estListing = getEstListingPrice(ipo);
+                const estProfit = getEstRetailProfit(ipo);
+                const minInv = getMinRetailInvestment(ipo);
+                const tone = getSentimentTone(ipo.gmp);
+                const actualGain = getActualListingGain(ipo);
+                const isListed =
+                  ipo.status === 'Listed' && ipo.actualListingPrice !== undefined && actualGain !== null;
+                const actualLotProfit = isListed && actualGain ? actualGain.gainInr * ipo.lotSize : null;
+                const starred = isWatchlisted(ipo.slug);
+                const compared = isCompared(ipo.slug);
+
+                return (
+                  <tr
+                    key={ipo.slug}
+                    onClick={() => navigate(`/ipo/${ipo.slug}`)}
+                    className="group cursor-pointer transition-colors hover:bg-surface-hover/65"
+                  >
+                    {/* Company */}
+                    <td className="py-4 pl-5 pr-3">
+                      <div className="flex items-center gap-3">
+                        <CompanyMonogram
+                          monogram={ipo.monogram}
+                          accentHue={ipo.accentHue}
+                          size="md"
+                        />
+                        <div className="min-w-0 max-w-[235px]">
+                          <div className="truncate text-sm font-semibold text-foreground transition-colors group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                            {ipo.name.replace(' Ltd', '')}
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <SegmentText segment={ipo.segment} />
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate">{ipo.sector}</span>
+                          </div>
+                          <div
+                            className="mt-1.5 flex items-center gap-3"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleWatchlist(ipo.slug, ipo.name)}
+                              aria-label={starred ? `Remove ${ipo.name} from watchlist` : `Add ${ipo.name} to watchlist`}
+                              className={cn(
+                                'inline-flex items-center gap-1 text-[11px] font-medium transition-colors cursor-pointer',
+                                starred
+                                  ? 'text-amber-500'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              )}
+                            >
+                              <Star className={cn('h-3 w-3', starred && 'fill-amber-500')} />
+                              {starred ? 'Saved' : 'Save'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleCompare(ipo.slug, ipo.name)}
+                              aria-label={compared ? `Remove ${ipo.name} from comparison` : `Compare ${ipo.name}`}
+                              className={cn(
+                                'inline-flex items-center gap-1 text-[11px] font-medium transition-colors cursor-pointer',
+                                compared
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              )}
+                            >
+                              <Scale className="h-3 w-3" />
+                              {compared ? 'Comparing' : 'Compare'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Status */}
+                    <td className="px-3 py-4 align-middle">
+                      <StatusBadge status={ipo.status} />
+                    </td>
+
+                    {/* Price Band & Lot */}
+                    <td className="px-3 py-4 text-right align-middle font-mono tabular-nums">
+                      <div className="text-sm font-medium text-foreground">
+                        {formatInr(ipo.priceBandLow)}–{formatInr(ipo.priceBandHigh)}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-muted-foreground">
+                        {ipo.lotSize.toLocaleString('en-IN')} sh · {formatInr(minInv)}
+                      </div>
+                    </td>
+
+                    {/* Live GMP + Sparkline */}
+                    <td className="px-3 py-4 text-right align-middle">
+                      <div className="flex items-center justify-end gap-3">
+                        <IpoSparkline data={ipo.gmpHistory} tone={tone} />
+                        <div className="min-w-[76px] font-mono tabular-nums">
+                          {ipo.gmp === null || gmpPct === null ? (
+                            <div className="font-sans text-xs text-muted-foreground">
+                              Not Verified
+                            </div>
+                          ) : (
+                            <>
+                              <div
+                                className={cn(
+                                  'text-sm font-semibold',
+                                  tone === 'positive'
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : tone === 'negative'
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : 'text-foreground'
+                                )}
+                              >
+                                {formatInr(ipo.gmp, { signed: true })}
+                              </div>
+                              <div
+                                className={cn(
+                                  'mt-0.5 text-[11px]',
+                                  tone === 'positive'
+                                    ? 'text-emerald-600/90 dark:text-emerald-400/90'
+                                    : tone === 'negative'
+                                    ? 'text-rose-600/90 dark:text-rose-400/90'
+                                    : 'text-muted-foreground'
+                                )}
+                              >
+                                {formatPercent(gmpPct, { signed: true })}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* Est. Listing Price (or Actual if Listed) */}
+                    <td className="px-3 py-4 text-right align-middle font-mono tabular-nums">
+                      {isListed && ipo.actualListingPrice !== undefined && actualGain ? (
+                        <>
+                          <div className="text-sm font-medium text-foreground">
+                            {formatInr(ipo.actualListingPrice)}
+                          </div>
+                          <div
+                            className={cn(
+                              'mt-0.5 text-[11px]',
+                              actualGain.gainPercent >= 0
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            )}
+                          >
+                            Listed {formatPercent(actualGain.gainPercent, { signed: true })}
+                          </div>
+                        </>
+                      ) : estListing === null ? (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      ) : (
+                        <>
+                          <div className="text-sm font-medium text-foreground">
+                            {formatInr(estListing)}
+                          </div>
+                          <div className="mt-0.5 font-sans text-[11px] text-muted-foreground">
+                            Est. listing
+                          </div>
+                        </>
+                      )}
+                    </td>
+
+                    {/* Profit / Lot (Actual for Listed, Est. otherwise) */}
+                    <td className="px-3 py-4 text-right align-middle font-mono tabular-nums">
+                      {(() => {
+                        const displayProfit = isListed ? actualLotProfit : estProfit;
+                        if (displayProfit === null) {
+                          return <span className="text-xs text-muted-foreground">—</span>;
+                        }
+                        return (
+                          <>
+                            <div
+                              className={cn(
+                                'text-sm font-medium',
+                                displayProfit > 0
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : displayProfit < 0
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : 'text-foreground'
+                              )}
+                            >
+                              {formatInr(displayProfit, { signed: true })}
+                            </div>
+                            <div className="mt-0.5 font-sans text-[11px] text-muted-foreground">
+                              {isListed ? 'actual / lot' : 'est. / lot'}
+                            </div>
+                          </>
+                        );
+                      })()}
+                    </td>
+
+                    {/* Subscription */}
+                    <td className="px-3 py-4 text-right align-middle">
+                      {ipo.subscription ? (
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-block cursor-help font-mono text-sm font-medium tabular-nums text-foreground underline decoration-border decoration-dotted underline-offset-4"
+                            >
+                              {ipo.subscription.total.toFixed(1)}x
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="left" className="w-48 p-3">
+                            <div className="mb-1.5 text-[11px] font-semibold text-foreground">
+                              Category Breakdown
+                            </div>
+                            <div className="space-y-1 font-mono text-[11px] tabular-nums">
+                              <div className="flex justify-between">
+                                <span className="font-sans text-muted-foreground">QIB</span>
+                                <span>{ipo.subscription.qib.toFixed(1)}x</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="font-sans text-muted-foreground">NII</span>
+                                <span>{ipo.subscription.niiTotal.toFixed(1)}x</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="font-sans text-muted-foreground">Retail (RII)</span>
+                                <span>{ipo.subscription.rii.toFixed(1)}x</span>
+                              </div>
+                              <div className="mt-1 flex justify-between border-t border-border pt-1 font-semibold">
+                                <span className="font-sans">Total</span>
+                                <span>{ipo.subscription.total.toFixed(1)}x</span>
+                              </div>
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">—</span>
+                      )}
+                    </td>
+
+                    {/* Key Dates */}
+                    <td className="px-3 py-4 align-middle font-mono text-xs tabular-nums">
+                      <div className="whitespace-nowrap text-foreground">
+                        {formatShortDate(ipo.milestones.openDate)} – {formatShortDate(ipo.milestones.closeDate)}
+                      </div>
+                      <div className="mt-0.5 whitespace-nowrap font-sans text-[11px] text-muted-foreground">
+                        Lists {formatShortDate(ipo.milestones.listingDate)}
+                      </div>
+                    </td>
+
+                    {/* Data Confidence */}
+                    <td className="py-4 pl-3 pr-5 text-right align-middle">
+                      <ConfidenceIndicator level={ipo.confidence} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Mobile Compact Scannable Cards */}
+      <div className="grid gap-2.5 md:hidden">
+        {items.map((ipo) => {
+          const gmpPct = getGmpPercent(ipo);
+          const estListing = getEstListingPrice(ipo);
+          const estProfit = getEstRetailProfit(ipo);
+          const tone = getSentimentTone(ipo.gmp);
+          const actualGain = getActualListingGain(ipo);
+          const isListed =
+            ipo.status === 'Listed' && ipo.actualListingPrice !== undefined && actualGain !== null;
+          const starred = isWatchlisted(ipo.slug);
+          const compared = isCompared(ipo.slug);
+
+          return (
+            <Card
+              key={ipo.slug}
+              onClick={() => navigate(`/ipo/${ipo.slug}`)}
+              className="p-3.5 transition-colors active:bg-surface-hover cursor-pointer"
+            >
+              {/* Row 1: Monogram + Title + Unboxed Status */}
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <CompanyMonogram
+                    monogram={ipo.monogram}
+                    accentHue={ipo.accentHue}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <h3 className="truncate text-[14px] font-semibold leading-snug text-foreground">
+                      {ipo.name.replace(' Ltd', '')}
+                    </h3>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                      <SegmentText segment={ipo.segment} />
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate font-mono tabular-nums">
+                        {formatShortDate(ipo.milestones.openDate)}–{formatShortDate(ipo.milestones.closeDate)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <StatusBadge status={ipo.status} className="shrink-0 pt-0.5" />
+              </div>
+
+              {/* Row 2: 3 Key Numbers (Switches cleanly for Listed IPOs) */}
+              {isListed && ipo.actualListingPrice !== undefined && actualGain ? (
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 font-mono tabular-nums">
+                  <div>
+                    <div className="font-sans text-[10px] text-muted-foreground">Listing Gain</div>
+                    <div
+                      className={cn(
+                        'mt-0.5 text-sm font-semibold',
+                        actualGain.gainPercent >= 0
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
+                      )}
+                    >
+                      {formatPercent(actualGain.gainPercent, { signed: true })}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="font-sans text-[10px] text-muted-foreground">Listed @</div>
+                    <div className="mt-0.5 text-sm font-medium text-foreground">
+                      {formatInr(ipo.actualListingPrice)}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-sans text-[10px] text-muted-foreground">Issue / Sub</div>
+                    <div className="mt-0.5 text-sm font-medium text-foreground">
+                      {formatInr(ipo.priceBandHigh)}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border/60 pt-2.5 font-mono tabular-nums">
+                  <div>
+                    <div className="font-sans text-[10px] text-muted-foreground">Live GMP</div>
+                    {ipo.gmp === null || gmpPct === null ? (
+                      <div className="mt-0.5 font-sans text-xs text-muted-foreground">
+                        N/A
+                      </div>
+                    ) : (
+                      <div
+                        className={cn(
+                          'mt-0.5 text-sm font-semibold leading-tight',
+                          tone === 'positive'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : tone === 'negative'
+                            ? 'text-rose-600 dark:text-rose-400'
+                            : 'text-foreground'
+                        )}
+                      >
+                        {formatInr(ipo.gmp, { signed: true })}
+                        <span className="ml-1 text-[11px] font-normal">
+                          {formatPercent(gmpPct, { signed: true })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <div className="font-sans text-[10px] text-muted-foreground">Est. Profit</div>
+                    <div
+                      className={cn(
+                        'mt-0.5 text-sm font-medium leading-tight',
+                        estProfit === null
+                          ? 'text-muted-foreground'
+                          : estProfit > 0
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : estProfit < 0
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-foreground'
+                      )}
+                    >
+                      {estProfit === null ? '—' : formatInr(estProfit, { signed: true })}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-sans text-[10px] text-muted-foreground">
+                      {ipo.subscription ? 'Sub / Band' : 'Band / Est.'}
+                    </div>
+                    <div className="mt-0.5 text-sm font-medium leading-tight text-foreground">
+                      {ipo.subscription
+                        ? `${ipo.subscription.total.toFixed(1)}x`
+                        : estListing !== null
+                        ? formatInr(estListing)
+                        : formatInr(ipo.priceBandHigh)}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Row 3: Compact metadata + ≥40px touch actions */}
+              <div className="mt-2 flex items-center justify-between border-t border-border/50 pt-1.5">
+                <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground font-mono tabular-nums">
+                  <span>{formatInr(ipo.priceBandHigh)}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{ipo.lotSize.toLocaleString('en-IN')} sh</span>
+                  <span aria-hidden="true">·</span>
+                  <ConfidenceIndicator level={ipo.confidence} className="text-[11px]" />
+                </div>
+                <div
+                  className="-mr-1.5 flex items-center"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggleCompare(ipo.slug, ipo.name)}
+                    aria-label={compared ? 'Remove from comparison' : 'Compare IPO'}
+                    className={cn(
+                      'flex h-10 w-10 items-center justify-center rounded-lg transition-colors cursor-pointer',
+                      compared
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-muted-foreground hover:bg-surface-hover'
+                    )}
+                  >
+                    <Scale className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleWatchlist(ipo.slug, ipo.name)}
+                    aria-label={starred ? 'Remove from watchlist' : 'Add to watchlist'}
+                    className={cn(
+                      'flex h-10 w-10 items-center justify-center rounded-lg transition-colors cursor-pointer',
+                      starred
+                        ? 'text-amber-500'
+                        : 'text-muted-foreground hover:bg-surface-hover'
+                    )}
+                  >
+                    <Star className={cn('h-4 w-4', starred && 'fill-amber-500')} />
+                  </button>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </>
   );
 }
